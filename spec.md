@@ -1,11 +1,11 @@
 # Markanto — Specification
 
-> **Version 0.3.0** · frozen · English (normative edition)
+> **Version 0.3.1** · frozen · English (normative edition)
 >
-> The normative specification for the Markanto 0.3.0 language line. It does not
-> change; later versions may evolve the language, and there is no 1.0
-> compatibility freeze yet. Markanto 0.2.0 keeps its own specification,
-> [`v0.2.0`](https://github.com/markantolang/spec/blob/v0.2.0/spec.md).
+> The normative specification for Markanto 0.3.1. It does not change; later
+> versions may evolve the language, and there is no 1.0 compatibility freeze
+> yet. Markanto 0.3.0 keeps its own specification,
+> [`v0.3.0`](https://github.com/markantolang/spec/blob/v0.3.0/spec.md).
 
 ---
 
@@ -14,70 +14,31 @@ models it in a strict semantic AST, and serialises it canonically. Meaning
 must travel with the document: external parser profiles must not change the
 semantic interpretation of otherwise identical source text.
 
-This document is normative for Markanto 0.3.0. Historical design notes and
+This document is normative for Markanto 0.3.1. Historical design notes and
 pre-0.1 experiments are non-normative.
 
-## Changes from 0.2.0
+## Changes from 0.3.0
 
-Eight changes let Markanto read more of what Markdown writers write, and say
-what it reads differently from CommonMark where it was silent. They follow a
-measurement of the reference implementation 0.2.3 against the 672 cases of the
-CommonMark 0.31.2 and GFM test suites. No canonical form changes; strict mode
-accepts exactly what it accepted before.
+Three cases that 0.3.0 left open are decided; each was read differently by the
+reference implementation's parser and its writer, so a document could parse
+but have no canonical form. No syntax is added, no canonical form changes, and
+every document valid in 0.3.0 keeps its meaning, except those the three
+decisions make invalid.
 
-1. **A nested list on its parent's content column or four spaces in.** Normal
-  mode reads a nested list marker at two spaces (canonical), on the content
-  column of the parent item (`1. ` → three spaces, `10. ` → four), or at four
-  spaces, under every kind of marker (§9.4). 0.2.0 delegated the accepted
-  columns to CommonMark's assignment rule; 0.3.0 names these three, and no
-  other column is read; the column of an item's first nested marker is also
-  the base of its blocks after a blank line (§9.8). The formatter writes two
-  spaces per level, and strict mode accepts nothing else.
-2. **Two or more spaces after a list marker.** `-  item` and `1.  item` open a
-  list item in normal mode; canonical is one space (§9.3, §9.3.1, §9.18.1). In
-  0.2.0 they were error 9.2, "empty list item", although the item was not
-  empty.
-3. **A line without `>` after a quote is reported.** It still ends the quote;
-  normal mode now says so with a warning, within the bounds of §3.7, because
-  a Markdown reader may continue the quote's paragraph there.
-4. **Tag-like text is reported.** `<br>`, `<details>` and every other
-  `<tag …>` in ordinary inline text stay text, as before, and get a warning;
-  §10.4 bounds the check — code, math, a superscript or subscript, a link
-  destination and an escaped `\<` are not examined.
-5. **A paragraph line directly over `---` is an error**, as one over `===` has
-  been (§2.1, §2.2). In 0.2.0 it was silently a paragraph and a thematic break,
-  where CommonMark reads a heading.
-6. **A link-reference definition line is reported.** `[label]: target` at the
-  start of a paragraph stays text, as before, and gets a warning that names
-  the direct form `[text](target)` (§10.5).
-7. **Tab indentation gets the advisory of four spaces.** An ordinary
-  paragraph whose first line is indented with a tab is read without the
-  indentation and reported, as one indented four spaces has been (§1.2, §7.4);
-  a tab before a list marker stays error 9.5.
-8. **Diagnostics say what to write.** Where a diagnostic can tell the author
-  what to write instead, it does: for an emphasis opened inside the same kind
-  of emphasis, for a space in a link destination, and for a list item at an
-  indentation Markanto does not read (§7.8).
-
-Every document that is valid Markanto 0.2.0 is valid 0.3.0 with the same
-meaning and the same canonical form, with three exceptions. A paragraph line
-directly followed by a line of three or more hyphens is now a syntax error
-(change 5); this includes a first line indented four or more spaces, which
-Markanto reads as a paragraph. And a nested list marker on a column that 0.2.0
-left to CommonMark's assignment but that is none of the three columns of §9.4
-— three or five spaces under `- `, for example — is error 9.3; the reference
-implementation never read such a column, so no parsed document changes. And
-after a blank line in a list item, a line indented four or more spaces past
-the item's base stays in the list (§9.8): the nested item whose base it
-reaches takes it, else it is the item's own paragraph with the advisory of
-§1.2; 0.2.0 did not say where such a line belongs, and the reference
-implementation 0.2.3 ended the list there, which left the canonical form of a
-third-level item's second block unreadable. The new warnings make no document
-invalid; §7.8 lists them.
-
-The info string of a code fence stays one token (§2.4), and an unclosed
-backtick stays an error (§10.9); both were questioned for this version and
-decided to stay, with diagnostics that say what to write.
+1. **A quote line of only spaces or tabs is empty.** After its quote prefix,
+  a line that holds only spaces or tabs is an empty quote line (§3.5) and may
+  not open a deeper level (§3.6): `> c`, `> >  `, `> > > y` is an error at the
+  second line, as `> c`, `> >`, `> > > y` was.
+2. **An outer empty quote line or a footnote definition does not separate
+  lists.** Two lists of the same kind with only an empty quote line of an
+  outer level between them, or only a footnote definition, are an error (§9.9);
+  the diagnostic says where to put the empty line or the definition.
+3. **A label's search and its reading agree on footnote groups.** The search
+  for the closing `]` of a link label or image alt reads code spans and math
+  as the inline reader does; when it passes `[^identifier]` as a footnote
+  reference and reading the label does not reach that group as one, the link
+  or image is a syntax error (§10.5.1). `![^[^n]&](u)` is an error;
+  ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 
 ## Reserved wrapper tags
 
@@ -123,10 +84,10 @@ whenever those forms round-trip safely.
 
 ### 1.1 Normative Markdown baseline
 
-Markanto 0.3.0 uses **CommonMark 0.31.2 (2024-01-28)** as its normative
+Markanto 0.3.1 uses **CommonMark 0.31.2 (2024-01-28)** as its normative
 Markdown baseline for Markdown constructs that this specification retains.
 The baseline is fixed to that version; a later CommonMark release does not
-silently change Markanto 0.3.0.
+silently change Markanto 0.3.1.
 
 Normative reference: <https://spec.commonmark.org/0.31.2/>.
 
@@ -141,16 +102,16 @@ links and images and their destination/title syntax.
 This makes Markanto a deliberate delta over a stable Markdown baseline rather
 than a copy of the complete CommonMark grammar.
 
-For explicitly retained GitHub Flavored Markdown extensions, Markanto 0.3.0
+For explicitly retained GitHub Flavored Markdown extensions, Markanto 0.3.1
 uses **GFM 0.29-gfm (2019-04-06)** as a fixed extension baseline. This applies
 only where Markanto explicitly retains a GFM extension, notably pipe tables and
 task-list markers; GFM does not replace the CommonMark 0.31.2 baseline above.
-A later GFM release likewise does not silently change Markanto 0.3.0.
+A later GFM release likewise does not silently change Markanto 0.3.1.
 
 Normative GFM reference: <https://github.github.io/gfm/>.
 
 For Core operations whose result depends on Unicode character properties or
-normalisation data, Markanto 0.3.0 fixes **Unicode 15.1.0**. A conforming
+normalisation data, Markanto 0.3.1 fixes **Unicode 15.1.0**. A conforming
 implementation must not let a newer or older runtime Unicode database silently
 change Core recognition, NFC-normalised AST values, or canonical output.
 
@@ -163,7 +124,7 @@ expanded, non-normative companion: it pairs every row below with the
 conformance-harness expectation and must be updated in the same change as this
 table.
 
-| Baseline construct | Markanto 0.3.0 |
+| Baseline construct | Markanto 0.3.1 |
 | --- | --- |
 | tabs | retained as literal / inline content; the CommonMark contextual tab expansion is narrowed — tabs are not permitted in list / container structural indentation |
 | backslash escapes | retained in ordinary inline content and in the delegated direct-link destination / title and fence-info fields; literal contexts keep the backslash (see 10.4, 10.5.1) |
@@ -1028,7 +989,9 @@ empty line **within** the quote does carry the prefix:
 ### 3.5 Empty quote lines
 
 A line that has no content after removal of the canonical quote prefix is an
-empty quote line.
+empty quote line. So is a line whose remainder after the quote prefix holds
+only spaces or tabs; it is not canonical (strict mode rejects the trailing
+blanks), and normal mode reads it as the empty quote line of its depth.
 
 ```text
 >
@@ -2245,7 +2208,7 @@ resource-budget defaults belong to reference tooling or renderer documents.
 
 ### 8.2 Deliberate non-features
 
-Markanto 0.3.0 deliberately does not provide:
+Markanto 0.3.1 deliberately does not provide:
 
 - raw HTML passthrough;
 - Setext headings;
@@ -2573,6 +2536,14 @@ semantic (9.3). One consequence: two adjacent lists of the same kind with
 nothing between them have **no** distinct canonical surface — they are one
 list. A different-kind list (ordered vs. unordered), or any intervening block,
 separates them.
+
+Two things are no intervening block. An empty quote line of an outer level
+(§3.5) between two lists on an inner quote level, and a footnote definition
+between two lists (§11.3: definitions are collected at the end of the
+document), leave the lists without a separation of their own. When two lists of
+the same kind would follow each other with only such a line between them, the
+second list is an error; the empty line belongs at the level of the list items,
+the definition before or after the list.
 
 Several blank lines are semantically equivalent to one.
 
@@ -3110,6 +3081,14 @@ closing `](…)` is not found before the containing block ends is a syntax error
 (10.12, error 10.1). An empty link label (`[](dest)`) is error 10.3; an empty image
 alt (`![](src)`) is valid.
 
+The search for the closing `]` reads code spans and math as the inline reader
+does, so a `[` or `]` inside them never closes a label. It passes a footnote
+reference `[^identifier]` as one group. When reading the label then does not
+reach that group as a footnote reference, because another inline token takes
+its `[`, the link or image is a syntax error (10.12): `![^[^n]&](u)` is one,
+since `^[^` begins a superscript. ``[`[^n]` syntax](u)`` stays a link whose text
+is a code span.
+
 A label bracket immediately followed by `(` **commits** to direct link / image
 recognition: from a `](` (or `![…](`) on, the parenthesised group must be a
 well-formed destination and optional title as defined below. A malformed group
@@ -3270,7 +3249,7 @@ surface.
 ### 10.8.1 HTML entities
 
 Named, decimal, and hexadecimal HTML entities are recognised in normal text.
-For named references, Markanto 0.3.0's exact normative mapping is committed as
+For named references, Markanto 0.3.1's exact normative mapping is committed as
 `data/html-named-character-references-v0.1.0.json`; keys are entity names
 without `&`/`;`, and source recognition uses `&NAME;`. Implementations may
 compile that mapping into another representation but must accept exactly the
@@ -3615,7 +3594,7 @@ elements are present.
 ### 12.1 Purpose
 
 Tables present tabular data with rows and columns. Cell contents are inline-only
-— no blocks, lists, containers, or Grid geometry. Markanto 0.3.0 deliberately
+— no blocks, lists, containers, or Grid geometry. Markanto 0.3.1 deliberately
 keeps pipe tables close to the GFM model: table cells have **no rowspan or
 colspan syntax**. Markanto's `^` / `<` span metaphor belongs exclusively to the
 explicit fenced Grid subgrammar (§2.7.7).
