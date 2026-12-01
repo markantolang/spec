@@ -19,11 +19,13 @@ pre-0.1 experiments are non-normative.
 
 ## Changes from 0.3.0
 
-Three cases that 0.3.0 left open are decided; each was read differently by the
-reference implementation's parser and its writer, so a document could parse
-but have no canonical form. No syntax is added, no canonical form changes, and
-every document valid in 0.3.0 keeps its meaning, except those the three
-decisions make invalid.
+Cases that 0.3.0 left open are decided. Items 1 to 3 concern the reading: each
+was read differently by the reference implementation's parser and its writer,
+so a document could parse but have no canonical form. Items 4 to 7 choose
+canonical spellings that 0.3.0 did not pin down. No syntax is added, and every
+document valid in 0.3.0 keeps its meaning, except those items 1 to 3 make
+invalid. A spelling that items 4 to 7 do not choose stays valid in normal mode
+and is noncanonical in strict mode.
 
 1. **A quote line of only spaces or tabs is empty.** After its quote prefix,
   a line that holds only spaces or tabs is an empty quote line (§3.5) and may
@@ -39,6 +41,25 @@ decisions make invalid.
   reference and reading the label does not reach that group as one, the link
   or image is a syntax error (§10.5.1). `![^[^n]&](u)` is an error;
   ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
+4. **Escapes stand only where the reader needs them.** Of the escape sets that
+  keep a delimiter run literal, canonical output takes one with the fewest
+  escapes, and of those the one whose first escape stands furthest left
+  (§10.8). Text `[^n]^` is written `[\^n]^`, Text `x [a] [b](u)` is written
+  `x [a] \[b](u)`.
+5. **A literal backslash is doubled only where it must be.** It is written `\\`
+  before escapable punctuation and where a single `\` would be read as a hard
+  break; elsewhere it is a single `\` (§10.8). Text `\` alone is written `\`,
+  `a\b` stays `a\b`, `\.` is written `\\.`.
+6. **A character reference uses the shortest name.** Where a backslash escape
+  does not keep a character literal, canonical output writes the shortest name
+  that decodes to it, the last in ASCII order among equally short names, and a
+  decimal reference where no name exists (§10.8.1): `&lt;`, not `&LT;`;
+  `&nbsp;`, not `&NonBreakingSpace;`; `&#121;` for `y`.
+7. **Every literal opener is escaped.** A delimiter that could open its
+  construct is escaped even where no closer follows and another token comes
+  next (§10.10): Text `*` before the code span `` `c` `` is written
+  ``\*`c` ``. A delimiter that cannot open stays plain: `2 * 3`, `a*b`,
+  `snake_case_name`.
 
 ## Reserved wrapper tags
 
@@ -144,7 +165,7 @@ table.
 | reference-style links/images and link-reference definitions | excluded from recognition; `[text][label]`, `[text][]`, `[text]`, and a `[label]: target` line are ordinary text, never an error and never silently promoted to a link; a paragraph that begins with `[label]:` gets a warning in normal mode that names the direct form (10.5); only direct parenthesised forms are canonical; the CommonMark import path (16) resolves them |
 | emphasis/strong | retained but Markanto delimiter and canonical fallback rules apply |
 | multiline inline constructs | partly retained: `Em` / `Strong` (including `<i>`/`<b>`), generic `<m>`, direct-link label/image alt, and `Deletion` preserve `SoftBreak`; inline-code line endings collapse to spaces. `HardBreak`, single-line owning contexts, `Obsolete` / `Insert` / `Mark`, and `Sup` / `Sub` remain excluded |
-| hard/soft breaks | retained with Markanto's single semantic line-break model and canonical trailing `\\` hard break |
+| hard/soft breaks | retained with Markanto's single semantic line-break model and canonical trailing `\` hard break |
 | autolinks | replaced/extended by chapter 13 |
 
 A CommonMark import operation (chapter 16) is a distinct pipeline stage, not a
@@ -2047,7 +2068,7 @@ general parser rewind/backtracking.
   input are terminal-newline surface, not empty paragraphs, and carry no
   semantic AST node.
 - Trailing structural whitespace is removed except where it would change
-  semantics; canonical hard breaks use `\\`, not trailing spaces.
+  semantics; canonical hard breaks use a trailing `\`, not trailing spaces.
 
 ### 7.5 Error recovery and resource limits
 
@@ -3219,6 +3240,11 @@ A backslash before a character outside the escapable set remains a literal
 backslash. There is no heading-specific `\n` escape. `\\` produces a
 literal backslash.
 
+Canonical output writes a literal backslash as `\\` only before escapable
+punctuation and where a single `\` would be read as a hard break (§10.7);
+elsewhere it writes a single `\`. Text `\` alone is written `\`, `a\b` stays
+`a\b`, and `\.` is written `\\.`.
+
 The formatter inserts escapes only where needed to preserve the semantic AST.
 When one escape is sufficient to neutralise a multi-character structural marker
 run, canonical serialization escapes the **leftmost character whose escaping is
@@ -3227,7 +3253,10 @@ for a literal baseline `___`; `_\__` and `__\_` are tolerated normal-mode
 surfaces for the same literal text but are noncanonical in strict mode. The same
 leftmost-effective rule applies to other multi-character structural sequences,
 **including a delimiter that would otherwise open a paired construct**: canonical
-output escapes the fewest leftmost characters that stop the recognition.
+output escapes the fewest characters that stop the recognition, and among
+equally few the set whose first escape stands furthest left. A run of one
+delimiter character that Text shares with a structural delimiter is decided as
+one run.
 
 - `*x*` → `\*x*` (not `\*x\*`): with the opener neutralised the trailing `*` is
   an unmatched delimiter and resolves to literal text.
@@ -3258,6 +3287,15 @@ network registry are not normative. Decimal/hexadecimal references do not
 depend on that table.
 The AST stores the decoded Unicode character. Canonical output prefers direct
 Unicode unless an entity or escape is required for unambiguous serialization.
+It uses a backslash escape (§10.8) where one keeps the character literal.
+Otherwise — the character is not escapable punctuation, or the reader would
+still see markup after the backslash — it writes a character reference: the
+shortest name in the table that decodes to exactly that character, the last in
+ASCII order among equally short names, and a decimal reference `&#N;` where no
+name exists. Thus the reference for `<` is `&lt;` (not `&LT;`), for U+00A0
+`&nbsp;` (not `&NonBreakingSpace;`), for `_` `&lowbar;`, and for `y` `&#121;`:
+Text `é` before a `Mark` and Text `y` after it, where both would stop the
+delimiters from flanking, are written `&eacute;==x==&#121;`.
 
 Structure is recognised before entity decoding. A decoded entity never
 retroactively opens Markanto markup.
@@ -3365,7 +3403,10 @@ input is not reconsidered and no backtracking occurs. For the multiline subset
 in §10.7 the boundary is the containing block boundary; for line-local tokens
 and single-line owning contexts it is the physical line end. The formatter
 escapes any resulting literal opener, and strict mode rejects the original
-unescaped surface as noncanonical.
+unescaped surface as noncanonical. This holds for every literal delimiter that
+could open its construct, also where another token comes next and no closer
+follows: Text `*` before the code span `` `c` `` is written ``\*`c` ``. A
+delimiter that cannot open stays plain: `2 * 3`, `a*b`, `snake_case_name`.
 
 Other committed tokens — including inline code, inline math, direct-link
 groups, and MIB wrappers — remain syntax errors when unclosed.
@@ -3466,7 +3507,7 @@ validator-invalid sub node.
 - Tolerated `_..._` / `__...__` input normalises to the preferred canonical
   surface subject to the same round-trip rule.
 - `Deletion` serializes as `~~...~~`; `Obsolete` serializes as `--...--`.
-- Canonical hard breaks use a trailing `\\`.
+- Canonical hard breaks use a trailing `\`.
 - Escapes are emitted only where required, using the leftmost-effective rule of 10.8.
 
 ### 10.14 Conversion to CommonMark/GFM
