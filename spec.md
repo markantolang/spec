@@ -50,10 +50,12 @@ normal mode and is noncanonical in strict mode.
   `` `]` `` (0.3.0: text), ``[a `](u)` b`` is text holding the code span
   `` `](u)` `` (0.3.0: an error), and `[a <https://x/]> b](u)` is an error, as
   a label holds no autolink (0.3.0: text). Every other construct gives way to a
-  label: inside one, `^…^` or `~…~` holding a bracket is no superscript or
-  subscript, so `![^[^n]&](u)` is an error (0.3.0: an image whose alt holds
-  the superscript `[`). ``[`[^n]` syntax](u)`` stays a link whose text is a
-  code span.
+  label: inside one, `^…^` or `~…~` holding an unescaped bracket is no
+  superscript or subscript, so `![^[^n]&](u)` is an error (0.3.0: an image
+  whose alt holds the superscript `[`). Where the end of a wrapper cuts a
+  token the search passed whole, the source is an error:
+  ``[a <i>~x</i>`~`](u) `y` z](v)`` (0.3.0: a link to `u`).
+  ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 4. **Escapes stand only where the reader needs them.** Of the escape sets that
   keep a delimiter run literal, canonical output takes one with the fewest
   escapes, and of those the one whose first escape stands furthest left; the
@@ -3127,13 +3129,21 @@ the closing `]` passes each of them whole, wherever it begins, so a `[` or `]`
 inside one neither opens nor closes a label: ``[a `]` b](u)`` is a link whose
 text holds the code span `` `]` ``, ``[a `](u)` b`` is text holding the code
 span `` `](u)` ``, and `[a <https://x/]> b](u)` is a syntax error, as a label
-holds no autolink. Every other construct gives way to a label that has begun:
-inside a label, `^…^` or `~…~` whose content holds an unescaped `[` or `]` is
-no superscript or subscript, and its `^` or `~` is text. `[x^2](a),[x^3](b)` is
-two links, and `![^[^n]&](u)` is a syntax error, as its alt holds the footnote
-reference `[^n]`. Outside a label a superscript or subscript keeps its
-brackets: `a^b[c](u)^` is a superscript. When reading the label does not take the tokens
-the search passed whole, the link or image is a syntax error (10.12).
+holds no autolink. It passes a complete nested link or image whole as well, so
+`[![alt](src)](href)` is one link. Every other construct gives way to a label
+that has begun: inside a label, `^…^` or `~…~` whose content holds an unescaped
+`[` or `]` is no superscript or subscript, and its `^` or `~` is text.
+`[x^2](a),[x^3](b)` is two links, and `![^[^n]&](u)` is a syntax error, as its
+alt holds the footnote reference `[^n]`. One that holds no bracket, or only
+escaped ones, stays a superscript or subscript, and the search passes it whole:
+`[x^\[1\]^](u)` is a link whose text holds the superscript `\[1\]`, and in
+``[x ^a`b^ c](u) `d` `` the backtick belongs to the superscript ``a`b``. Outside
+a label a superscript or subscript keeps its brackets: `a^b[c](u)^` is a
+superscript. When reading does not take what the search passed whole, as where
+the end of a wrapper cuts it, the source is a syntax error (10.12), whether a
+`](` committed the label or not: ``[a <i>~x</i>`~`](u) `y` z](v)`` and
+``[a <i>^x</i>`^ b] c` d](u)`` are errors, as the search passed ``~x</i>`~`` and
+``^x</i>`^`` whole and the reader ends each at `</i>`.
 ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 
 A label bracket immediately followed by `(` **commits** to direct link / image
