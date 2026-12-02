@@ -71,8 +71,9 @@ stays valid in normal mode and is noncanonical in strict mode.
   escapes, and of those the one whose first escape stands furthest left; the
   minimum is taken for each run and each opener by itself (§10.8). A bracket's
   escape stands where the reader decides it, at the `]` where one can carry
-  it. Text `[^n]^` is written `[\^n]^`, Text `x [a] [b](u)` is written
-  `x [a] [b\](u)`, and Text `[[[](` is written `[[[\](`.
+  it, by a walk with the reader's list of open brackets (§10.8). Text `[^n]`
+  is written `[\^n]`, Text `x [a] [b](u)` is written `x [a] [b\](u)`, and
+  Text `[[[](` is written `[[[\](`.
 5. **A literal backslash is doubled only where it must be.** It is written `\\`
   before escapable punctuation and where a single `\` would be read as a hard
   break; elsewhere it is a single `\` (§10.8). Text `\` alone is written `\`,
@@ -3347,19 +3348,35 @@ one run is not traded for fewer escapes in a neighbouring run or at a later
 closing character.
 
 Brackets are the exception: their escape stands where the reader decides them
-(10.5.1), at the `]` wherever a `]` can carry it. A `]` of Text is written
-`\]` where, written plain, it would answer an open bracket that it does not
-answer in the tree: directly before `(` while a bracket is open in its
-sequence or, in a wrapper's content, in one around it; and wherever the last
-open bracket is the opening bracket of a link or image of the tree. A `[` of
-Text is written `\[` only where no `]` of Text can carry the decision: where,
-written plain, it would still be open at the `](` that closes a link or image
-of the tree, at a superscript or subscript whose brackets do not pair within
-it, or at a bare URL that holds a bracket. Thus Text `[[[](` is written
-`[[[\](`, Text `x [a] [b](u)` is written `x [a] [b\](u)`, and a link whose text
-is `a [b] c` is written `[a [b] c](u)`. A footnote reference that Text would
-otherwise begin is broken by the general rule: Text `[^n]^` is written
-`[\^n]^`.
+(10.5.1), at the `]` wherever a `]` can carry it. The formatter walks the
+brackets of each inline sequence of its output from the left, with the list of
+open brackets of 10.5.1; in a table row the brackets of earlier cells stay in
+the list, as row tokenisation reads them (12.3).
+
+1. The opening bracket of a link or image of the tree is added to the list;
+   its `](` takes it out.
+2. A `[` of Text is added to the list.
+3. A `]` of Text is written `\]` where, written plain, it would answer a
+   bracket that it does not answer in the tree: where the last bracket of the
+   list is the opening bracket of a link or image of the tree; and directly
+   before `(` while a bracket is open in its sequence, or in a wrapper's
+   content in one around it, or in an earlier cell of its row when a complete
+   destination follows. A `\]` leaves the list as it is; any other `]` of Text
+   takes out the last bracket of the list.
+4. A `[` of Text that is still in the list at the `](` of a link or image of
+   the tree, or at a superscript or subscript whose brackets do not pair
+   within it, is written `\[`. The walk is then made once more with those
+   brackets escaped, and the `]` after them are decided anew.
+5. A `[^identifier]` of Text that would be a footnote reference (10.5.1,
+   rule 2) is written `[\^identifier]`.
+
+Thus Text `[[[](` is written `[[[\](`, Text `x [a] [b](u)` is written
+`x [a] [b\](u)`, a link whose text is `a [b] c` is written `[a [b] c](u)`, and
+one whose text is `[a](b)` is written `[\[a\](b)](u)`. Text `[x](u)` before
+the superscript `]` is written `\[x](u)^]^`: with its `[` escaped, no bracket
+is open at its `](`. Text `[^n]` is written `[\^n]`, also in a link's text:
+`[[\^n]](u)`. In a table row, Text `[` in one cell and Text `](u)` in the next
+are written `| [ | \](u) |`.
 
 - `*x*` → `\*x*` (not `\*x\*`): with the opener neutralised the trailing `*` is
   an unmatched delimiter and resolves to literal text.
