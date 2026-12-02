@@ -27,7 +27,7 @@ reads link brackets in one pass from the left, as CommonMark's implementations
 do; it changes the reading of documents that hold a bracket inside a token
 that binds more tightly than link brackets or inside a wrapper, brackets
 nested in a label, a superscript, subscript or bare URL after an open
-bracket, or a link, image or bare URL across a pipe in a table row, as its
+bracket, or any token across a pipe in a table row, as its
 examples show. Every other document valid in 0.3.0 keeps its
 meaning, except those items 1 and 2 make invalid; items 1 and 3 also make some
 documents valid that 0.3.0 refused. A spelling that items 4 to 7 do not choose
@@ -65,10 +65,11 @@ stays valid in normal mode and is noncanonical in strict mode.
     `[x^2](a),[x^3](b)` is two links, `![^[^n]&](u)` is an error (0.3.0: an
     image whose alt holds the superscript `[`), and `[x^[n]^](u)` is a link
     whose text holds the superscript `[n]` (0.3.0: text).
-  - A table row is cut into cells before brackets pair, as in GFM; only the
-    tokens read whole above hide a pipe. `| [a | b](u) |` has two cells
-    (0.3.0: one cell holding a link), and `| https://x.org/a|b |` two cells
-    whose first holds the bare URL `https://x.org/a` (0.3.0: one).
+  - A table row is cut into cells at every `|` without a `\` before it,
+    before any inline token is read, as in GFM. `| [a | b](u) |` and
+    `` | `a|b` | `` have two cells (0.3.0: one cell holding a link, a code
+    span), and `| https://x.org/a|b |` two cells whose first holds the bare
+    URL `https://x.org/a` (0.3.0: one).
 
   ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 4. **Escapes stand only where the reader needs them.** Of the escape sets that
@@ -3803,26 +3804,21 @@ row-shape and tokenisation rules below:
 - Cell contents permit ordinary single-line inline markup. A cell whose complete
   trimmed content is `^` or `<` is ordinary literal/inline input; neither token
   has table-span semantics in 0.3.0.
-- Row tokenisation cuts the row into cells before the brackets of 10.5.1 are
-  paired, as GFM does. It reads the row from the left: a backslash escape, an
-  entity, a code span, inline math, a bracketed autolink and an MIB wrapper
-  are read whole, as rule 1 of 10.5.1 reads them, and are atomic for this
-  purpose; a pipe outside them that is not backslash-escaped is a column
-  delimiter. A link or image, a footnote reference, a superscript or subscript
-  and a bare URL are not atomic: `| [a | b](u) |` has two cells, Text `[a `
-  and Text ` b](u)`, and in `| https://x.org/a|b |` the bare URL ends before
-  the pipe. Each cell is then an inline sequence of its own (10.5.1), so no
-  bracket is open across a delimiter. `\|` contributes a literal pipe to cell
-  inline input rather than a column boundary — inside an atomic inline token
-  as well, as in GFM. Within a code span, inline math (whose backtick span is
-  atomic as a code span is, §14.2) or an autolink of a cell, whose content
-  knows no escapes otherwise, each `\|`, read from left to right, stands for
-  `|`; `\\|` therefore stands for `\|`. Within a superscript or subscript
-  (§10.11), `\|` stands for `|` as well, and its value cannot hold a `\`
-  directly before a `|` in a cell. In a link or image and in the content
-  of an MIB wrapper, `\|` is a `|` by the ordinary backslash escape (§10.8). The
-  value of an MIB attribute (§4.7) is the one exception: it takes a `|` as
-  written.
+- Row tokenisation cuts the row into cells before any inline token is read,
+  as GFM does: a `|` is a column delimiter unless a `\` stands directly before
+  it. No inline token hides a pipe: `` | `a|b` | ``, `| <i>a|b</i> |` and
+  `| [a | b](u) |` each have two cells. Each cell is then an inline sequence
+  of its own (10.5.1), so no token and no bracket is open across a delimiter;
+  a code span, inline math, autolink or wrapper that a delimiter cuts is
+  unclosed (10.10).
+- Within a cell, `\|` stands for `|` everywhere: in Text, a link's text and
+  the content of an MIB wrapper by the ordinary backslash escape (§10.8), and
+  in a code span, inline math (§14.2), an autolink, a link's destination or
+  title and an MIB attribute value (§4.7), whose content knows no escapes
+  otherwise, as well: each `\|`, read from left to right, stands for `|`, so
+  `\\|` stands for `\|`. Within a superscript or subscript (§10.11), `\|`
+  stands for `|` as well, and its value cannot hold a `\` directly before a
+  `|` in a cell.
 - Blank lines before and after the table are optional in normal parser mode,
   provided the table start and end are unambiguous through the separator
   line, context identity, and local syntax boundaries. In strict mode and in
@@ -3878,21 +3874,17 @@ Rules:
   `---`, `:---`, `---:`, or `:---:`;
 - cell contents are serialized by the ordinary inline formatter;
 - every literal `|` in a cell is written `\|`, also within a code span, inline
-  math, a superscript or subscript, an autolink or a link's destination and
-  title; only an MIB attribute value writes it as it is. A canonical table
-  without `|` in an MIB attribute value is therefore the same table in GFM;
+  math, a superscript or subscript, an autolink, a link's destination and
+  title, and an MIB attribute value. A canonical table is therefore the same
+  table in GFM;
 - cell contents are not padded to equal visual width;
 - canonical serialization therefore does not depend on grapheme-width,
   terminal-width, font, locale, or `Intl.Segmenter` heuristics.
 
 ### 12.5 Collision freedom
 
-`|` as a column delimiter does not split a complete atomic inline token listed
-in 12.3. This is a deliberate Markanto delta from raw GFM row splitting and is
-part of the deterministic table tokenizer. Links, images and bare URLs are not
-among them, as in GFM; canonical output writes every `|` in a cell as `\|`
-(12.4), so a canonical row reads the same either way. Escaped `\|` is likewise never a
-column delimiter, and stands for `|` inside an atomic token as well (12.3).
+A column delimiter is found before any inline token is read, as in GFM; `\|`
+is never one (12.3). Markanto adds no tokenizer of its own to the row.
 
 `^` and `<` intentionally have no special table-cell role; authors who need
 merged cells use fenced Grid syntax. This keeps ordinary pipe tables graceful
@@ -3901,7 +3893,7 @@ and prevents a familiar GFM surface from silently acquiring layout semantics.
 ### 12.6 Conversion to CommonMark/GFM
 
 Structurally lossless for the table shape itself. Markanto is stricter than GFM
-about body-row cell counts and has its own atomic row tokenizer, so not every GFM
+about body-row cell counts, so not every GFM
 table source is directly valid Markanto. Markanto-specific inline semantics in
 cells are converted by their ordinary inline export rules.
 
