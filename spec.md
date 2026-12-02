@@ -26,8 +26,9 @@ canonical spellings that 0.3.0 did not pin down. No syntax is added. Item 3
 reads link brackets in one pass from the left, as CommonMark's implementations
 do; it changes the reading of documents that hold a bracket inside a token
 that binds more tightly than link brackets or inside a wrapper, brackets
-nested in a label, or a superscript, subscript or bare URL after an open
-bracket, as its examples show. Every other document valid in 0.3.0 keeps its
+nested in a label, a superscript, subscript or bare URL after an open
+bracket, or a link, image or bare URL across a pipe in a table row, as its
+examples show. Every other document valid in 0.3.0 keeps its
 meaning, except those items 1 and 2 make invalid; items 1 and 3 also make some
 documents valid that 0.3.0 refused. A spelling that items 4 to 7 do not choose
 stays valid in normal mode and is noncanonical in strict mode.
@@ -64,6 +65,10 @@ stays valid in normal mode and is noncanonical in strict mode.
     `[x^2](a),[x^3](b)` is two links, `![^[^n]&](u)` is an error (0.3.0: an
     image whose alt holds the superscript `[`), and `[x^[n]^](u)` is a link
     whose text holds the superscript `[n]` (0.3.0: text).
+  - A table row is cut into cells before brackets pair, as in GFM; only the
+    tokens read whole above hide a pipe. `| [a | b](u) |` has two cells
+    (0.3.0: one cell holding a link), and `| https://x.org/a|b |` two cells
+    whose first holds the bare URL `https://x.org/a` (0.3.0: one).
 
   ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 4. **Escapes stand only where the reader needs them.** Of the escape sets that
@@ -72,8 +77,9 @@ stays valid in normal mode and is noncanonical in strict mode.
   minimum is taken for each run and each opener by itself (§10.8). A bracket's
   escape stands where the reader decides it, at the `]` where one can carry
   it, by a walk with the reader's list of open brackets (§10.8). Text `[^n]`
-  is written `[\^n]`, Text `x [a] [b](u)` is written `x [a] [b\](u)`, and
-  Text `[[[](` is written `[[[\](`.
+  is written `[\^n]`, and at the start of a paragraph Text `[a]: b` is written
+  `[a\]: b`; Text `x [a] [b](u)` is written `x [a] [b\](u)`, and Text `[[[](`
+  is written `[[[\](`.
 5. **A literal backslash is doubled only where it must be.** It is written `\\`
   before escapable punctuation and where a single `\` would be read as a hard
   break; elsewhere it is a single `\` (§10.8). Text `\` alone is written `\`,
@@ -3148,7 +3154,8 @@ start. At each position the first of these rules that applies decides:
    own (below).
 2. **`[^identifier]` not directly followed by `(`** is a footnote reference
    (11); the list does not change.
-3. **`[` or `![`** is added to the list.
+3. **`[`, or `![` whose `[` does not begin a footnote reference by rule 2,**
+   is added to the list.
 4. **`]`**: if the list is empty, it is text. If `(` follows directly, it
    **commits**: the last bracket of the list and this `]` enclose the label or
    alt of a link or image, and the parenthesised group must be a destination
@@ -3350,8 +3357,7 @@ closing character.
 Brackets are the exception: their escape stands where the reader decides them
 (10.5.1), at the `]` wherever a `]` can carry it. The formatter walks the
 brackets of each inline sequence of its output from the left, with the list of
-open brackets of 10.5.1; in a table row the brackets of earlier cells stay in
-the list, as row tokenisation reads them (12.3).
+open brackets of 10.5.1; a table cell is such a sequence (12.3).
 
 1. The opening bracket of a link or image of the tree is added to the list;
    its `](` takes it out.
@@ -3360,23 +3366,29 @@ the list, as row tokenisation reads them (12.3).
    bracket that it does not answer in the tree: where the last bracket of the
    list is the opening bracket of a link or image of the tree; and directly
    before `(` while a bracket is open in its sequence, or in a wrapper's
-   content in one around it, or in an earlier cell of its row when a complete
-   destination follows. A `\]` leaves the list as it is; any other `]` of Text
-   takes out the last bracket of the list.
-4. A `[` of Text that is still in the list at the `](` of a link or image of
-   the tree, or at a superscript or subscript whose brackets do not pair
-   within it, is written `\[`. The walk is then made once more with those
-   brackets escaped, and the `]` after them are decided anew.
+   content in one around it. It is also written `\]` where it would answer the
+   `[` that begins a paragraph's content, Text stands between them, and `:`
+   follows it: the line would be definition-like (10.5) or, for `[^n]:`, a
+   footnote definition (11). A `\]` leaves the list as it is; any other `]` of
+   Text takes out the last bracket of the list.
+4. A `[` of Text that was added to the list after the opening bracket of a
+   link or image of the tree and is still in it at that link's or image's
+   `](`, or any `[` of Text still in the list at a superscript or subscript
+   whose brackets do not pair within it, is written `\[`. The walk is then
+   made once more with those brackets escaped, and the `]` after them are
+   decided anew.
 5. A `[^identifier]` of Text that would be a footnote reference (10.5.1,
-   rule 2) is written `[\^identifier]`.
+   rule 2) is written `[\^identifier]`, unless step 3 writes its `]` as `\]`.
 
 Thus Text `[[[](` is written `[[[\](`, Text `x [a] [b](u)` is written
 `x [a] [b\](u)`, a link whose text is `a [b] c` is written `[a [b] c](u)`, and
 one whose text is `[a](b)` is written `[\[a\](b)](u)`. Text `[x](u)` before
 the superscript `]` is written `\[x](u)^]^`: with its `[` escaped, no bracket
 is open at its `](`. Text `[^n]` is written `[\^n]`, also in a link's text:
-`[[\^n]](u)`. In a table row, Text `[` in one cell and Text `](u)` in the next
-are written `| [ | \](u) |`.
+`[[\^n]](u)`. At the start of a paragraph, Text `[a]: b` is written `[a\]: b`
+and Text `[^n]: b` is written `[^n\]: b`. In a table row each cell is a
+sequence of its own: Text `[` in one cell and Text `](u)` in the next are
+written `| [ | ](u) |`.
 
 - `*x*` → `\*x*` (not `\*x\*`): with the opener neutralised the trailing `*` is
   an unmatched delimiter and resolves to literal text.
@@ -3791,18 +3803,23 @@ row-shape and tokenisation rules below:
 - Cell contents permit ordinary single-line inline markup. A cell whose complete
   trimmed content is `^` or `<` is ordinary literal/inline input; neither token
   has table-span semantics in 0.3.0.
-- Row tokenisation scans left to right. A pipe is a column delimiter only
-  when it is not backslash-escaped and is not inside a complete atomic inline
-  token already recognised by the inline scanner. Complete inline-code spans,
-  direct Markdown links/images, autolinks, and MIB wrappers are atomic for this
-  purpose. `\|` contributes a literal pipe to cell inline input rather than a
-  column boundary — inside an atomic inline token as well, as in GFM. Within a
-  code span, inline math (whose backtick span is atomic as a code span is,
-  §14.2) or an autolink of a cell, whose content knows no escapes otherwise,
-  each `\|`, read from left to right, stands for `|`; `\\|` therefore stands
-  for `\|`. A superscript or subscript (§10.11) is not atomic for this
-  purpose; within one, `\|` stands for `|` as well, and its value cannot hold
-  a `\` directly before a `|` in a cell. In a link or image and in the content
+- Row tokenisation cuts the row into cells before the brackets of 10.5.1 are
+  paired, as GFM does. It reads the row from the left: a backslash escape, an
+  entity, a code span, inline math, a bracketed autolink and an MIB wrapper
+  are read whole, as rule 1 of 10.5.1 reads them, and are atomic for this
+  purpose; a pipe outside them that is not backslash-escaped is a column
+  delimiter. A link or image, a footnote reference, a superscript or subscript
+  and a bare URL are not atomic: `| [a | b](u) |` has two cells, Text `[a `
+  and Text ` b](u)`, and in `| https://x.org/a|b |` the bare URL ends before
+  the pipe. Each cell is then an inline sequence of its own (10.5.1), so no
+  bracket is open across a delimiter. `\|` contributes a literal pipe to cell
+  inline input rather than a column boundary — inside an atomic inline token
+  as well, as in GFM. Within a code span, inline math (whose backtick span is
+  atomic as a code span is, §14.2) or an autolink of a cell, whose content
+  knows no escapes otherwise, each `\|`, read from left to right, stands for
+  `|`; `\\|` therefore stands for `\|`. Within a superscript or subscript
+  (§10.11), `\|` stands for `|` as well, and its value cannot hold a `\`
+  directly before a `|` in a cell. In a link or image and in the content
   of an MIB wrapper, `\|` is a `|` by the ordinary backslash escape (§10.8). The
   value of an MIB attribute (§4.7) is the one exception: it takes a `|` as
   written.
@@ -3872,7 +3889,9 @@ Rules:
 
 `|` as a column delimiter does not split a complete atomic inline token listed
 in 12.3. This is a deliberate Markanto delta from raw GFM row splitting and is
-part of the deterministic table tokenizer. Escaped `\|` is likewise never a
+part of the deterministic table tokenizer. Links, images and bare URLs are not
+among them, as in GFM; canonical output writes every `|` in a cell as `\|`
+(12.4), so a canonical row reads the same either way. Escaped `\|` is likewise never a
 column delimiter, and stands for `|` inside an atomic token as well (12.3).
 
 `^` and `<` intentionally have no special table-cell role; authors who need
