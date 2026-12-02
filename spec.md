@@ -22,13 +22,15 @@ pre-0.1 experiments are non-normative.
 Cases that 0.3.0 left open are decided. Items 1 to 3 concern the reading: each
 was read differently by the reference implementation's parser and its writer,
 so a document could parse but have no canonical form. Items 4 to 7 choose
-canonical spellings that 0.3.0 did not pin down. No syntax is added. Every
-document valid in 0.3.0 keeps its meaning, except those items 1 to 3 make
-invalid and those in which item 3 finds a bracket inside a token that binds
-more tightly than link brackets, or inside a superscript or subscript within a
-label (`[a x^![^n](u) b](u)` now holds an image); items 1 and 3 also make some
-documents valid that 0.3.0 refused. A spelling that items 4 to 7 do not choose stays valid in
-normal mode and is noncanonical in strict mode.
+canonical spellings that 0.3.0 did not pin down. No syntax is added. Item 3
+reads link brackets in one pass from the left, as CommonMark's implementations
+do; it changes the reading of documents that hold a bracket inside a token
+that binds more tightly than link brackets or inside a wrapper, brackets
+nested in a label, or a superscript, subscript or bare URL after an open
+bracket, as its examples show. Every other document valid in 0.3.0 keeps its
+meaning, except those items 1 and 2 make invalid; items 1 and 3 also make some
+documents valid that 0.3.0 refused. A spelling that items 4 to 7 do not choose
+stays valid in normal mode and is noncanonical in strict mode.
 
 1. **A quote line of only spaces or tabs is empty.** After its quote prefix,
   a line that holds only spaces or tabs is an empty quote line (§3.5) and may
@@ -41,27 +43,36 @@ normal mode and is noncanonical in strict mode.
   lists.** Two lists of the same kind with only an empty quote line of an
   outer level between them, or only a footnote definition, are an error (§9.9);
   the diagnostic says where to put the empty line or the definition.
-3. **Code spans, math, autolinks and tags bind more tightly than link
-  brackets.** The search for the closing `]` of a link label or image alt
-  passes escapes, entities, code spans, inline math, bracketed autolinks and
-  the tags of wrappers whole, as CommonMark does for code spans, autolinks and
-  raw HTML; a `[` or `]` inside them neither opens nor closes a label
-  (§10.5.1). ``[a `]` b](u)`` is now a link whose text holds the code span
-  `` `]` `` (0.3.0: text), ``[a `](u)` b`` is text holding the code span
-  `` `](u)` `` (0.3.0: an error), and `[a <https://x/]> b](u)` is an error, as
-  a label holds no autolink (0.3.0: text). Every other construct gives way to a
-  label: inside one, `^…^` or `~…~` holding an unescaped bracket is no
-  superscript or subscript, so `![^[^n]&](u)` is an error (0.3.0: an image
-  whose alt holds the superscript `[`). Where the end of a wrapper cuts a
-  token the search passed whole, the source is an error:
-  ``[a <i>~x</i>`~`](u) `y` z](v)`` (0.3.0: a link to `u`).
+3. **Link brackets are read from the left, with a list of open brackets.**
+  Which `[` a `]` belongs to is decided by one reading from the left
+  (§10.5.1), as the bracket stack of CommonMark's implementations does.
+  - Escapes, entities, code spans, inline math, bracketed autolinks and MIB
+    wrappers are read whole first, as CommonMark does for code spans,
+    autolinks and raw HTML; a `[` or `]` inside them neither opens nor closes
+    a label. ``[a `]` b](u)`` is a link whose text holds the code span
+    `` `]` `` (0.3.0: text), ``[a `](u)` b`` is text holding the code span
+    `` `](u)` `` (0.3.0: an error), and `[a <https://x/]> b](u)` is an error,
+    as a label holds no autolink (0.3.0: text).
+  - A wrapper's content is a sequence of its own. `[a <i>b] c</i> d](u)` is a
+    link (0.3.0: text), `[<i>[</i>](u) b](v)` is a link to `u` (0.3.0: a link
+    to `v`), and `[a <i>b](u) c</i>` is an error, as the label would cross the
+    wrapper.
+  - A `]` not followed by `(` answers the last open bracket only:
+    `[a [b] c](u)` is a link whose text is `a [b] c` (0.3.0: text).
+  - While a bracket is open, a superscript or subscript whose brackets do not
+    pair within it is none, and a bare URL ends before a bracket.
+    `[x^2](a),[x^3](b)` is two links, `![^[^n]&](u)` is an error (0.3.0: an
+    image whose alt holds the superscript `[`), and `[x^[n]^](u)` is a link
+    whose text holds the superscript `[n]` (0.3.0: text).
+
   ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 4. **Escapes stand only where the reader needs them.** Of the escape sets that
   keep a delimiter run literal, canonical output takes one with the fewest
   escapes, and of those the one whose first escape stands furthest left; the
-  minimum is taken for each run and each opener by itself (§10.8). Text
-  `[^n]^` is written `[\^n]^`, Text `x [a] [b](u)` is written
-  `x [a] \[b](u)`.
+  minimum is taken for each run and each opener by itself (§10.8). A bracket's
+  escape stands where the reader decides it, at the `]` where one can carry
+  it. Text `[^n]^` is written `[\^n]^`, Text `x [a] [b](u)` is written
+  `x [a] [b\](u)`, and Text `[[[](` is written `[[[\](`.
 5. **A literal backslash is doubled only where it must be.** It is written `\\`
   before escapable punctuation and where a single `\` would be read as a hard
   break; elsewhere it is a single `\` (§10.8). Text `\` alone is written `\`,
@@ -3094,9 +3105,9 @@ as every bracket text does, and normal mode reports it once as
 This is a hint on a surface, not a CommonMark definition parser: `[r]:/u`
 without a space is reported too, and whether a target follows is not checked.
 The check is made at the `[` the inline scanner reads at the start of the
-paragraph's content, with the label search it already makes for a direct link
-(10.5.1), escapes included: when the `]` it finds is followed by `:` rather
-than `(`, the paragraph is reported. Later lines of the paragraph are not
+paragraph's content, by the reading of brackets in 10.5.1, escapes included:
+when the `]` that answers it is followed by `:` rather than `(`, the paragraph
+is reported. Later lines of the paragraph are not
 examined. `[^id]: …` at document level is a footnote definition (11).
 
 The MIB opener prefixes `<m`, `<i`, and `<b` are recognised before general
@@ -3121,29 +3132,67 @@ parenthesised group is not closed before its line ends is a syntax error
 (10.12, error 10.1); a `[` that no `](` commits stays text. An empty link label (`[](dest)`) is error 10.3; an empty image
 alt (`![](src)`) is valid.
 
-Some tokens bind more tightly than the brackets of a label, as code spans,
-autolinks and raw HTML do in CommonMark: backslash escapes, entities, code
-spans, inline math, bracketed autolinks, and the tags of the MIB wrappers with
-their attributes (a wrapper's content is not part of its tags). The search for
-the closing `]` passes each of them whole, wherever it begins, so a `[` or `]`
-inside one neither opens nor closes a label: ``[a `]` b](u)`` is a link whose
-text holds the code span `` `]` ``, ``[a `](u)` b`` is text holding the code
-span `` `](u)` ``, and `[a <https://x/]> b](u)` is a syntax error, as a label
-holds no autolink. It passes a complete nested link or image whole as well, so
-`[![alt](src)](href)` is one link. Every other construct gives way to a label
-that has begun: inside a label, `^…^` or `~…~` whose content holds an unescaped
-`[` or `]` is no superscript or subscript, and its `^` or `~` is text.
-`[x^2](a),[x^3](b)` is two links, and `![^[^n]&](u)` is a syntax error, as its
-alt holds the footnote reference `[^n]`. One that holds no bracket, or only
-escaped ones, stays a superscript or subscript, and the search passes it whole:
-`[x^\[1\]^](u)` is a link whose text holds the superscript `\[1\]`, and in
-``[x ^a`b^ c](u) `d` `` the backtick belongs to the superscript ``a`b``. Outside
-a label a superscript or subscript keeps its brackets: `a^b[c](u)^` is a
-superscript. When reading does not take what the search passed whole, as where
-the end of a wrapper cuts it, the source is a syntax error (10.12), whether a
-`](` committed the label or not: ``[a <i>~x</i>`~`](u) `y` z](v)`` and
-``[a <i>^x</i>`^ b] c` d](u)`` are errors, as the search passed ``~x</i>`~`` and
-``^x</i>`^`` whole and the reader ends each at `</i>`.
+Which `[` a `]` belongs to is decided by reading each inline sequence once
+from the left, with a list of open brackets, as the bracket stack of
+CommonMark's reference implementations does. An **inline sequence** is the
+inline content of a block or of a table cell, or the content of an MIB
+wrapper. While reading one, keep a list of **open brackets**, empty at its
+start. At each position the first of these rules that applies decides:
+
+1. **A token that binds more tightly than link brackets begins here: read it
+   whole.** These are a backslash escape, an entity, a code span, inline math,
+   a bracketed autolink, and an MIB wrapper: its opening tag with its
+   attributes, its content, and its closing tag. A `[` or `]` inside one of
+   them is not seen by these rules; a wrapper's content is a sequence of its
+   own (below).
+2. **`[^identifier]` not directly followed by `(`** is a footnote reference
+   (11); the list does not change.
+3. **`[` or `![`** is added to the list.
+4. **`]`**: if the list is empty, it is text. If `(` follows directly, it
+   **commits**: the last bracket of the list and this `]` enclose the label or
+   alt of a link or image, and the parenthesised group must be a destination
+   with an optional title (below). Otherwise it and the last bracket of the
+   list are text. Either way that bracket leaves the list.
+5. **`^` or `~`** begins a superscript or subscript by 10.11, except while the
+   list is not empty: then one whose content holds a `[` or `]` that does not
+   pair within it (each `]` answering an earlier `[` of the content; escaped
+   brackets do not count) is none, and its `^` or `~` is text.
+6. **`http://` or `https://`** begins a bare URL by 13.2a, except that while
+   the list is not empty the URL ends before the next `[` or `]`.
+7. **Anything else** is read by 10.4.
+
+At the end of the sequence every bracket still in the list is text.
+
+**A wrapper's content is a sequence of its own.** Nothing that begins in it
+reaches past its closing tag, and its brackets do not see those around it: a
+token of rule 1 that does not end within the content is unclosed (10.10), a
+`^` or `~` whose partner is not in the content is text, a bracket still open
+at the content's end is text, and a `]` in the content never answers a
+bracket before the wrapper. A `](` in a wrapper's content while no bracket of
+the content is open and one is open around it is a syntax error (10.12, error
+10.2): the label would cross the wrapper.
+
+| Source | Reading | Rule |
+| --- | --- | --- |
+| ``[a `]` b](u)`` | a link whose text holds the code span `` `]` `` | 1 |
+| ``[a `](u)` b`` | text holding the code span `` `](u)` `` | 1 |
+| `[a <https://x/]> b](u)` | a syntax error: a label holds no autolink | 1 |
+| `[a [b] c](u)` | a link whose text is `a [b] c` | 3, 4 |
+| `[a [b](u)` | text `[a `, then a link whose text is `b` | 4 |
+| `[![alt](src)](href)` | a link around an image | 4 |
+| `[x^2](a),[x^3](b)` | two links: `2](a),[x` holds brackets that do not pair | 5 |
+| `[x^[n]^](u)` | a link whose text holds the superscript `[n]` | 5 |
+| `[x^\[1\]^](u)` | a link whose text holds the superscript `\[1\]` | 5 |
+| `a^b[c](u)^` | the superscript `b[c](u)`: no bracket is open | 5 |
+| ``[x ^a`b^ c](u) `d` `` | a link whose text holds the superscript ``a`b``, then a code span | 5 |
+| `![^[^n]&](u)` | a syntax error: the alt holds the footnote reference `[^n]` | 5, 2 |
+| `[see https://x.org/a]` | text, the bare URL `https://x.org/a`, text | 6 |
+| `[a <i>x~2</i>~ b](u)` | a link: the first `~` has no partner in the wrapper | wrapper |
+| ``[a <i>~x</i>`~`](u) `y` z](v)`` | a link to `u`, then text, a code span and text | wrapper |
+| `[<i>[</i>](u) b](v)` | a link to `u` whose text is the emphasis `[`, then text | wrapper |
+| `[a <i>b] c</i> d](u)` | a link to `u`; the `]` in the wrapper is text | wrapper |
+| `[a <i>b](u) c</i>` | a syntax error: the label would cross the wrapper | wrapper |
+
 ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 
 A label bracket immediately followed by `(` **commits** to direct link / image
@@ -3295,7 +3344,22 @@ delimiter character that Text shares with a structural delimiter is decided as
 one run. The minimum is taken for each such run and for each opener by itself,
 deciding the text from its end toward its start: an escape the rule places in
 one run is not traded for fewer escapes in a neighbouring run or at a later
-closing character. Thus Text `[[[](` is written `\[\[\[](`, not `[[[\](`.
+closing character.
+
+Brackets are the exception: their escape stands where the reader decides them
+(10.5.1), at the `]` wherever a `]` can carry it. A `]` of Text is written
+`\]` where, written plain, it would answer an open bracket that it does not
+answer in the tree: directly before `(` while a bracket is open in its
+sequence or, in a wrapper's content, in one around it; and wherever the last
+open bracket is the opening bracket of a link or image of the tree. A `[` of
+Text is written `\[` only where no `]` of Text can carry the decision: where,
+written plain, it would still be open at the `](` that closes a link or image
+of the tree, at a superscript or subscript whose brackets do not pair within
+it, or at a bare URL that holds a bracket. Thus Text `[[[](` is written
+`[[[\](`, Text `x [a] [b](u)` is written `x [a] [b\](u)`, and a link whose text
+is `a [b] c` is written `[a [b] c](u)`. A footnote reference that Text would
+otherwise begin is broken by the general rule: Text `[^n]^` is written
+`[\^n]^`.
 
 - `*x*` → `\*x*` (not `\*x\*`): with the opener neutralised the trailing `*` is
   an unmatched delimiter and resolves to literal text.
