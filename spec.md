@@ -25,8 +25,9 @@ so a document could parse but have no canonical form. Items 4 to 7 choose
 canonical spellings that 0.3.0 did not pin down. No syntax is added. Every
 document valid in 0.3.0 keeps its meaning, except those items 1 to 3 make
 invalid and those in which item 3 finds a bracket inside a token that binds
-more tightly than link brackets; items 1 and 3 also make some documents valid
-that 0.3.0 refused. A spelling that items 4 to 7 do not choose stays valid in
+more tightly than link brackets, or inside a superscript or subscript within a
+label (`[a x^![^n](u) b](u)` now holds an image); items 1 and 3 also make some
+documents valid that 0.3.0 refused. A spelling that items 4 to 7 do not choose stays valid in
 normal mode and is noncanonical in strict mode.
 
 1. **A quote line of only spaces or tabs is empty.** After its quote prefix,
@@ -3113,9 +3114,9 @@ complete destination / optional title remain on one physical line. Label / alt
 content never contains a `HardBreak`, and it contains **no nested `Link`, no `Autolink`, and no
 `FootnoteReference`** at any depth — each would produce a nested anchor. A
 nested `InlineImage` is permitted (the classic linked-image form
-`[![alt](src)](href)` — an image is not an anchor). A `[…]` or `![…]` whose
-closing `](…)` is not found before the containing block ends is a syntax error
-(10.12, error 10.1). An empty link label (`[](dest)`) is error 10.3; an empty image
+`[![alt](src)](href)` — an image is not an anchor). A `[…](` or `![…](` whose
+parenthesised group is not closed before its line ends is a syntax error
+(10.12, error 10.1); a `[` that no `](` commits stays text. An empty link label (`[](dest)`) is error 10.3; an empty image
 alt (`![](src)`) is valid.
 
 Some tokens bind more tightly than the brackets of a label, as code spans,
