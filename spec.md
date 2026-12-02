@@ -22,29 +22,42 @@ pre-0.1 experiments are non-normative.
 Cases that 0.3.0 left open are decided. Items 1 to 3 concern the reading: each
 was read differently by the reference implementation's parser and its writer,
 so a document could parse but have no canonical form. Items 4 to 7 choose
-canonical spellings that 0.3.0 did not pin down. No syntax is added, and every
+canonical spellings that 0.3.0 did not pin down. No syntax is added. Every
 document valid in 0.3.0 keeps its meaning, except those items 1 to 3 make
-invalid. A spelling that items 4 to 7 do not choose stays valid in normal mode
-and is noncanonical in strict mode.
+invalid and those in which item 3 finds a bracket inside a token that binds
+more tightly than link brackets; items 1 and 3 also make some documents valid
+that 0.3.0 refused. A spelling that items 4 to 7 do not choose stays valid in
+normal mode and is noncanonical in strict mode.
 
 1. **A quote line of only spaces or tabs is empty.** After its quote prefix,
   a line that holds only spaces or tabs is an empty quote line (§3.5) and may
   not open a deeper level (§3.6): `> c`, `> >  `, `> > > y` is an error at the
-  second line, as `> c`, `> >`, `> > > y` was.
+  second line, as `> c`, `> >`, `> > > y` was. Where an empty quote line may
+  stand, such a line now reads as one: `> a`, `> > b`, `>  `, `> > > c` is
+  valid and reads as with `>` on its third line, where 0.3.0 counted the third
+  line as content of the outer level.
 2. **An outer empty quote line or a footnote definition does not separate
   lists.** Two lists of the same kind with only an empty quote line of an
   outer level between them, or only a footnote definition, are an error (§9.9);
   the diagnostic says where to put the empty line or the definition.
-3. **A label's search and its reading agree on footnote groups.** The search
-  for the closing `]` of a link label or image alt reads code spans and math
-  as the inline reader does; when it passes `[^identifier]` as a footnote
-  reference and reading the label does not reach that group as one, the link
-  or image is a syntax error (§10.5.1). `![^[^n]&](u)` is an error;
-  ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
+3. **Code spans, math, autolinks and tags bind more tightly than link
+  brackets.** The search for the closing `]` of a link label or image alt
+  passes escapes, entities, code spans, inline math, bracketed autolinks and
+  the tags of wrappers whole, as CommonMark does for code spans, autolinks and
+  raw HTML; a `[` or `]` inside them neither opens nor closes a label
+  (§10.5.1). ``[a `]` b](u)`` is now a link whose text holds the code span
+  `` `]` `` (0.3.0: text), ``[a `](u)` b`` is text holding the code span
+  `` `](u)` `` (0.3.0: an error), and `[a <https://x/]> b](u)` is an error, as
+  a label holds no autolink (0.3.0: text). Every other construct gives way to a
+  label: inside one, `^…^` or `~…~` holding a bracket is no superscript or
+  subscript, so `![^[^n]&](u)` is an error (0.3.0: an image whose alt holds
+  the superscript `[`). ``[`[^n]` syntax](u)`` stays a link whose text is a
+  code span.
 4. **Escapes stand only where the reader needs them.** Of the escape sets that
   keep a delimiter run literal, canonical output takes one with the fewest
-  escapes, and of those the one whose first escape stands furthest left
-  (§10.8). Text `[^n]^` is written `[\^n]^`, Text `x [a] [b](u)` is written
+  escapes, and of those the one whose first escape stands furthest left; the
+  minimum is taken for each run and each opener by itself (§10.8). Text
+  `[^n]^` is written `[\^n]^`, Text `x [a] [b](u)` is written
   `x [a] \[b](u)`.
 5. **A literal backslash is doubled only where it must be.** It is written `\\`
   before escapable punctuation and where a single `\` would be read as a hard
@@ -3017,6 +3030,9 @@ Relevant priority classes include:
 6. single-character emphasis/sup/sub delimiters;
 7. ordinary text.
 
+The list orders the candidates at one position; which tokens bind more tightly
+than link brackets wherever they begin is stated in 10.5.1.
+
 MIB tag names and closers are exact lowercase. `<i>` and `<b>` accept no
 attributes. `<m>` uses the grammar in 4.7. Unknown `<...>` constructs are not
 raw HTML and remain subject to Markanto's ordinary text/error rules. A
@@ -3102,13 +3118,22 @@ closing `](…)` is not found before the containing block ends is a syntax error
 (10.12, error 10.1). An empty link label (`[](dest)`) is error 10.3; an empty image
 alt (`![](src)`) is valid.
 
-The search for the closing `]` reads code spans and math as the inline reader
-does, so a `[` or `]` inside them never closes a label. It passes a footnote
-reference `[^identifier]` as one group. When reading the label then does not
-reach that group as a footnote reference, because another inline token takes
-its `[`, the link or image is a syntax error (10.12): `![^[^n]&](u)` is one,
-since `^[^` begins a superscript. ``[`[^n]` syntax](u)`` stays a link whose text
-is a code span.
+Some tokens bind more tightly than the brackets of a label, as code spans,
+autolinks and raw HTML do in CommonMark: backslash escapes, entities, code
+spans, inline math, bracketed autolinks, and the tags of the MIB wrappers with
+their attributes (a wrapper's content is not part of its tags). The search for
+the closing `]` passes each of them whole, wherever it begins, so a `[` or `]`
+inside one neither opens nor closes a label: ``[a `]` b](u)`` is a link whose
+text holds the code span `` `]` ``, ``[a `](u)` b`` is text holding the code
+span `` `](u)` ``, and `[a <https://x/]> b](u)` is a syntax error, as a label
+holds no autolink. Every other construct gives way to a label that has begun:
+inside a label, `^…^` or `~…~` whose content holds an unescaped `[` or `]` is
+no superscript or subscript, and its `^` or `~` is text. `[x^2](a),[x^3](b)` is
+two links, and `![^[^n]&](u)` is a syntax error, as its alt holds the footnote
+reference `[^n]`. Outside a label a superscript or subscript keeps its
+brackets: `a^b[c](u)^` is a superscript. When reading the label does not take the tokens
+the search passed whole, the link or image is a syntax error (10.12).
+``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 
 A label bracket immediately followed by `(` **commits** to direct link / image
 recognition: from a `](` (or `![…](`) on, the parenthesised group must be a
@@ -3256,7 +3281,10 @@ leftmost-effective rule applies to other multi-character structural sequences,
 output escapes the fewest characters that stop the recognition, and among
 equally few the set whose first escape stands furthest left. A run of one
 delimiter character that Text shares with a structural delimiter is decided as
-one run.
+one run. The minimum is taken for each such run and for each opener by itself,
+deciding the text from its end toward its start: an escape the rule places in
+one run is not traded for fewer escapes in a neighbouring run or at a later
+closing character. Thus Text `[[[](` is written `\[\[\[](`, not `[[[\](`.
 
 - `*x*` → `\*x*` (not `\*x\*`): with the opener neutralised the trailing `*` is
   an unmatched delimiter and resolves to literal text.
