@@ -47,6 +47,7 @@ stays valid in normal mode and is noncanonical in strict mode.
 3. **Link brackets are read from the left, with a list of open brackets.**
   Which `[` a `]` belongs to is decided by one reading from the left
   (§10.5.1), as the bracket stack of CommonMark's implementations does.
+
   - Escapes, entities, code spans, inline math, bracketed autolinks and MIB
     wrappers are read whole first, as CommonMark does for code spans,
     autolinks and raw HTML; a `[` or `]` inside them neither opens nor closes
@@ -3159,26 +3160,26 @@ wrapper. While reading one, keep a list of **open brackets**, empty at its
 start. At each position the first of these rules that applies decides:
 
 1. **A token that binds more tightly than link brackets begins here: read it
-   whole.** These are a backslash escape, an entity, a code span, inline math,
-   a bracketed autolink, and an MIB wrapper: its opening tag with its
-   attributes, its content, and its closing tag. A `[` or `]` inside one of
-   them is not seen by these rules; a wrapper's content is a sequence of its
-   own (below).
+  whole.** These are a backslash escape, an entity, a code span, inline math,
+  a bracketed autolink, and an MIB wrapper: its opening tag with its
+  attributes, its content, and its closing tag. A `[` or `]` inside one of
+  them is not seen by these rules; a wrapper's content is a sequence of its
+  own (below).
 2. **`[^identifier]` not directly followed by `(`** is a footnote reference
-   (11); the list does not change.
+  (11); the list does not change.
 3. **`[`, or `![` whose `[` does not begin a footnote reference by rule 2,**
-   is added to the list.
+  is added to the list.
 4. **`]`**: if the list is empty, it is text. If `(` follows directly, it
-   **commits**: the last bracket of the list and this `]` enclose the label or
-   alt of a link or image, and the parenthesised group must be a destination
-   with an optional title (below). Otherwise it and the last bracket of the
-   list are text. Either way that bracket leaves the list.
+  **commits**: the last bracket of the list and this `]` enclose the label or
+  alt of a link or image, and the parenthesised group must be a destination
+  with an optional title (below). Otherwise it and the last bracket of the
+  list are text. Either way that bracket leaves the list.
 5. **`^` or `~`** begins a superscript or subscript by 10.11, except while the
-   list is not empty: then one whose content holds a `[` or `]` that does not
-   pair within it (each `]` answering an earlier `[` of the content; escaped
-   brackets do not count) is none, and its `^` or `~` is text.
+  list is not empty: then one whose content holds a `[` or `]` that does not
+  pair within it (each `]` answering an earlier `[` of the content; escaped
+  brackets do not count) is none, and its `^` or `~` is text.
 6. **`http://` or `https://`** begins a bare URL by 13.2a, except that while
-   the list is not empty the URL ends before the next `[` or `]`.
+  the list is not empty the URL ends before the next `[` or `]`.
 7. **Anything else** is read by 10.4.
 
 At the end of the sequence every bracket still in the list is text.
@@ -3372,31 +3373,31 @@ brackets of each inline sequence of its output from the left, with the list of
 open brackets of 10.5.1; a table cell is such a sequence (12.3).
 
 1. The opening bracket of a link or image of the tree is added to the list;
-   its `](` takes it out.
+  its `](` takes it out.
 2. A `[` of Text is added to the list.
 3. A `]` of Text is written `\]` where, written plain, it would answer a
-   bracket that it does not answer in the tree: where the last bracket of the
-   list is the opening bracket of a link or image of the tree; and directly
-   before `(` while a bracket is open in its sequence, or in a wrapper's
-   content in one around it. Where the content of a paragraph or of a
-   footnote definition would begin with a definition-like label (10.5) or
-   with `[^id]:` (11), the `]` that ends the label is written `\]` and the
-   label is read anew, as long as that `]` is a `]` of Text: Text
-   `[a]: b]: c` is written `[a\]: b\]: c`. Where it is not, the `[` that
-   begins the content is written `\[` instead, and none of those `]`. Where
-   that `[` opens a link or image of the tree, as in a link whose text begins
-   with the code span `` `a]: b` ``, no escape keeps the line from being read
-   as a definition by CommonMark: it is written as it stands, and the reader
-   reports it (10.5). A `\]` leaves the list as it is; any other `]` of Text
-   takes out the last bracket of the list.
+  bracket that it does not answer in the tree: where the last bracket of the
+  list is the opening bracket of a link or image of the tree; and directly
+  before `(` while a bracket is open in its sequence, or in a wrapper's
+  content in one around it. Where the content of a paragraph or of a
+  footnote definition would begin with a definition-like label (10.5) or
+  with `[^id]:` (11), the `]` that ends the label is written `\]` and the
+  label is read anew, as long as that `]` is a `]` of Text: Text
+  `[a]: b]: c` is written `[a\]: b\]: c`. Where it is not, the `[` that
+  begins the content is written `\[` instead, and none of those `]`. Where
+  that `[` opens a link or image of the tree, as in a link whose text begins
+  with the code span `` `a]: b` ``, no escape keeps the line from being read
+  as a definition by CommonMark: it is written as it stands, and the reader
+  reports it (10.5). A `\]` leaves the list as it is; any other `]` of Text
+  takes out the last bracket of the list.
 4. A `[` of Text that was added to the list after the opening bracket of a
-   link or image of the tree and is still in it at that link's or image's
-   `](`, or any `[` of Text still in the list at a superscript or subscript
-   whose brackets do not pair within it, is written `\[`. The walk is then
-   made once more with those brackets escaped, and the `]` after them are
-   decided anew.
+  link or image of the tree and is still in it at that link's or image's
+  `](`, or any `[` of Text still in the list at a superscript or subscript
+  whose brackets do not pair within it, is written `\[`. The walk is then
+  made once more with those brackets escaped, and the `]` after them are
+  decided anew.
 5. A `[^identifier]` of Text that would be a footnote reference (10.5.1,
-   rule 2) is written `[\^identifier]`, unless step 3 writes its `]` as `\]`.
+  rule 2) is written `[\^identifier]`, unless step 3 writes its `]` as `\]`.
 
 Thus Text `[[[](` is written `[[[\](`, Text `x [a] [b](u)` is written
 `x [a] [b\](u)`, a link whose text is `a [b] c` is written `[a [b] c](u)`, and
