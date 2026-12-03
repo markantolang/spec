@@ -1,11 +1,11 @@
 # Markanto — Specification
 
-> **Version 0.3.1** · frozen · English (normative edition)
+> **Version 0.3.2** · frozen · English (normative edition)
 >
-> The normative specification for Markanto 0.3.1. It does not change; later
+> The normative specification for Markanto 0.3.2. It does not change; later
 > versions may evolve the language, and there is no 1.0 compatibility freeze
-> yet. Markanto 0.3.0 keeps its own specification,
-> [`v0.3.0`](https://github.com/markantolang/spec/blob/v0.3.0/spec.md).
+> yet. Markanto 0.3.1 keeps its own specification,
+> [`v0.3.1`](https://github.com/markantolang/spec/blob/v0.3.1/spec.md).
 
 ---
 
@@ -14,96 +14,22 @@ models it in a strict semantic AST, and serialises it canonically. Meaning
 must travel with the document: external parser profiles must not change the
 semantic interpretation of otherwise identical source text.
 
-This document is normative for Markanto 0.3.1. Historical design notes and
+This document is normative for Markanto 0.3.2. Historical design notes and
 pre-0.1 experiments are non-normative.
 
-## Changes from 0.3.0
+## Changes from 0.3.1
 
-Cases that 0.3.0 left open are decided. Items 1 to 4 concern the reading: each
-was read differently by the reference implementation's parser and its writer,
-so a document could parse but have no canonical form. Items 5 to 8 choose
-canonical spellings that 0.3.0 did not pin down. No syntax is added. Item 3
-reads link brackets in one pass from the left, as CommonMark's implementations
-do; it changes the reading of documents that hold a bracket inside a token
-that binds more tightly than link brackets or inside a wrapper, brackets
-nested in a label, a superscript, subscript or bare URL after an open
-bracket, or any token across a pipe in a table row, as its
-examples show. Every other document valid in 0.3.0 keeps its
-meaning, except those items 1, 2 and 4 make invalid; items 1 and 3 also make
-some documents valid that 0.3.0 refused. A spelling that items 5 to 8 do not choose
-stays valid in normal mode and is noncanonical in strict mode.
+Two examples are corrected. The language does not change: every document
+reads, validates and formats as in 0.3.1. The changes from 0.3.0 are listed in
+[0.3.1](https://github.com/markantolang/spec/blob/v0.3.1/spec.md).
 
-1. **A quote line of only spaces or tabs is empty.** After its quote prefix,
-  a line that holds only spaces or tabs is an empty quote line (§3.5) and may
-  not open a deeper level (§3.6): `> c`, `> >  `, `> > > y` is an error at the
-  second line, as `> c`, `> >`, `> > > y` was. Where an empty quote line may
-  stand, such a line now reads as one: `> a`, `> > b`, `>  `, `> > > c` is
-  valid and reads as with `>` on its third line, where 0.3.0 counted the third
-  line as content of the outer level.
-2. **An outer empty quote line or a footnote definition does not separate
-  lists.** Two lists of the same kind with only an empty quote line of an
-  outer level between them, or only a footnote definition, are an error (§9.9);
-  the diagnostic says where to put the empty line or the definition.
-3. **Link brackets are read from the left, with a list of open brackets.**
-  Which `[` a `]` belongs to is decided by one reading from the left
-  (§10.5.1), as the bracket stack of CommonMark's implementations does.
-
-  - Escapes, entities, code spans, inline math, bracketed autolinks and MIB
-    wrappers are read whole first, as CommonMark does for code spans,
-    autolinks and raw HTML; a `[` or `]` inside them neither opens nor closes
-    a label. ``[a `]` b](u)`` is a link whose text holds the code span
-    `` `]` `` (0.3.0: text), ``[a `](u)` b`` is text holding the code span
-    `` `](u)` `` (0.3.0: an error), and `[a <https://x/]> b](u)` is an error,
-    as a label holds no autolink (0.3.0: text).
-  - A wrapper's content is a sequence of its own. `[a <i>b] c</i> d](u)` is a
-    link (0.3.0: text), `[<i>[</i>](u) b](v)` is a link to `u` (0.3.0: a link
-    to `v`), and `[a <i>b](u) c</i>` is an error, as the label would cross the
-    wrapper.
-  - A `]` not followed by `(` answers the last open bracket only:
-    `[a [b] c](u)` is a link whose text is `a [b] c` (0.3.0: text).
-  - While a bracket is open, a superscript or subscript whose brackets do not
-    pair within it is none, and a bare URL ends before a bracket.
-    `[x^2](a),[x^3](b)` is two links, `![^[^n]&](u)` is an error (0.3.0: an
-    image whose alt holds the superscript `[`), and `[x^[n]^](u)` is a link
-    whose text holds the superscript `[n]` (0.3.0: text).
-  - A table row is cut into cells before any inline token is read: a `\`
-    pairs with the character after it, and every other `|` is a column
-    delimiter. `| [a | b](u) |` and
-    `` | `a|b` | `` have two cells (0.3.0: one cell holding a link, a code
-    span), and `| https://x.org/a|b |` two cells whose first holds the bare
-    URL `https://x.org/a` (0.3.0: one).
-
-  ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
-4. **A delimiter that never closes hides no nesting.** An opener of the same
-  kind directly inside an open node of that kind is error 10.7 (§10.6) also
-  where an opener that never closes, and so is Text, stands between them:
-  `<b>*<b>a</b></b>` and `x <i>***a*</i>` are errors (0.3.0: a strong
-  emphasis inside a strong emphasis, an emphasis inside an emphasis), and so
-  is `<i>a --b *c</i>`, as `<i>a *c</i>` was (0.3.0: an emphasis holding
-  Text).
-5. **Escapes stand only where the reader needs them.** Of the escape sets that
-  keep a delimiter run literal, canonical output takes one with the fewest
-  escapes, and of those the one whose first escape stands furthest left; the
-  minimum is taken for each run and each opener by itself (§10.8). A bracket's
-  escape stands where the reader decides it, at the `]` where one can carry
-  it, by a walk with the reader's list of open brackets (§10.8). Text `[^n]`
-  is written `[\^n]`, and at the start of a paragraph or of a footnote
-  definition's content Text `[a]: b` is written `[a\]: b`; Text `x [a] [b](u)` is written `x [a] [b\](u)`, and Text `[[[](`
-  is written `[[[\](`.
-6. **A literal backslash is doubled only where it must be.** It is written `\\`
-  before escapable punctuation and where a single `\` would be read as a hard
-  break; elsewhere it is a single `\` (§10.8). Text `\` alone is written `\`,
-  `a\b` stays `a\b`, `\.` is written `\\.`.
-7. **A character reference uses the shortest name.** Where a backslash escape
-  does not keep a character literal, canonical output writes the shortest name
-  that decodes to it, the last in ASCII order among equally short names, and a
-  decimal reference where no name exists (§10.8.1): `&lt;`, not `&LT;`;
-  `&nbsp;`, not `&NonBreakingSpace;`; `&#121;` for `y`.
-8. **Every literal opener is escaped.** A delimiter that could open its
-  construct is escaped even where no closer follows and another token comes
-  next (§10.10): Text `*` before the code span `` `c` `` is written
-  ``\*`c` ``. A delimiter that cannot open stays plain: `2 * 3`, `a*b`,
-  `snake_case_name`.
+1. **§2.7.3 escapes the underscore.** The three lines that show how an escaped
+  underscore prevents a lined fence hold one backslash each: `\___`, `_\__`,
+  `__\_`. 0.3.1 showed `\\` before the underscore, which escapes the
+  backslash, not the underscore.
+2. **§10.12 lists no error of its own for an unclosed `++`.** Row 10.9 is
+  removed: an unclosed `++` is literal text in normal mode and an error in
+  strict mode only, as every paired delimiter (§10.10, row 10.1).
 
 ## Reserved wrapper tags
 
@@ -149,10 +75,10 @@ whenever those forms round-trip safely.
 
 ### 1.1 Normative Markdown baseline
 
-Markanto 0.3.1 uses **CommonMark 0.31.2 (2024-01-28)** as its normative
+Markanto 0.3.2 uses **CommonMark 0.31.2 (2024-01-28)** as its normative
 Markdown baseline for Markdown constructs that this specification retains.
 The baseline is fixed to that version; a later CommonMark release does not
-silently change Markanto 0.3.1.
+silently change Markanto 0.3.2.
 
 Normative reference: <https://spec.commonmark.org/0.31.2/>.
 
@@ -167,16 +93,16 @@ links and images and their destination/title syntax.
 This makes Markanto a deliberate delta over a stable Markdown baseline rather
 than a copy of the complete CommonMark grammar.
 
-For explicitly retained GitHub Flavored Markdown extensions, Markanto 0.3.1
+For explicitly retained GitHub Flavored Markdown extensions, Markanto 0.3.2
 uses **GFM 0.29-gfm (2019-04-06)** as a fixed extension baseline. This applies
 only where Markanto explicitly retains a GFM extension, notably pipe tables and
 task-list markers; GFM does not replace the CommonMark 0.31.2 baseline above.
-A later GFM release likewise does not silently change Markanto 0.3.1.
+A later GFM release likewise does not silently change Markanto 0.3.2.
 
 Normative GFM reference: <https://github.github.io/gfm/>.
 
 For Core operations whose result depends on Unicode character properties or
-normalisation data, Markanto 0.3.1 fixes **Unicode 15.1.0**. A conforming
+normalisation data, Markanto 0.3.2 fixes **Unicode 15.1.0**. A conforming
 implementation must not let a newer or older runtime Unicode database silently
 change Core recognition, NFC-normalised AST values, or canonical output.
 
@@ -189,7 +115,7 @@ expanded, non-normative companion: it pairs every row below with the
 conformance-harness expectation and must be updated in the same change as this
 table.
 
-| Baseline construct | Markanto 0.3.1 |
+| Baseline construct | Markanto 0.3.2 |
 | --- | --- |
 | tabs | retained as literal / inline content; the CommonMark contextual tab expansion is narrowed — tabs are not permitted in list / container structural indentation |
 | backslash escapes | retained in ordinary inline content and in the delegated direct-link destination / title and fence-info fields; literal contexts keep the backslash (see 10.4, 10.5.1) |
@@ -674,9 +600,9 @@ Escaping any underscore in the candidate prevents fence recognition. Thus
 all of the following produce literal `___` rather than a lined fence:
 
 ```text
-\\___
-_\\__
-__\\_
+\___
+_\__
+__\_
 ```
 
 This follows from the ordinary character escape rule; no special block-wide
@@ -2273,7 +2199,7 @@ resource-budget defaults belong to reference tooling or renderer documents.
 
 ### 8.2 Deliberate non-features
 
-Markanto 0.3.1 deliberately does not provide:
+Markanto 0.3.2 deliberately does not provide:
 
 - raw HTML passthrough;
 - Setext headings;
@@ -3431,7 +3357,7 @@ surface.
 ### 10.8.1 HTML entities
 
 Named, decimal, and hexadecimal HTML entities are recognised in normal text.
-For named references, Markanto 0.3.1's exact normative mapping is committed as
+For named references, Markanto 0.3.2's exact normative mapping is committed as
 `data/html-named-character-references-v0.1.0.json`; keys are entity names
 without `&`/`;`, and source recognition uses `&NAME;`. Implementations may
 compile that mapping into another representation but must accept exactly the
@@ -3649,7 +3575,7 @@ validator-invalid sub node.
 | 10.5 | *(removed — `\q` is treated as a literal backslash, not an error, see 10.15)* |  |
 | 10.6 | Token crosses a forbidden boundary (`HardBreak`, block end, or single-line owner) | `# *Line 1` followed by `Line 2*` |
 | 10.7 | Same-kind direct nesting | `**a **b** c**` |
-| 10.9 | Unclosed insertion | `++no end` |
+| 10.9 | *(removed — an unclosed `++` is literal text in normal mode and an error in strict mode only, see 10.1)* |  |
 
 ### 10.13 Canonical formatting
 
@@ -3788,7 +3714,7 @@ elements are present.
 ### 12.1 Purpose
 
 Tables present tabular data with rows and columns. Cell contents are inline-only
-— no blocks, lists, containers, or Grid geometry. Markanto 0.3.1 deliberately
+— no blocks, lists, containers, or Grid geometry. Markanto 0.3.2 deliberately
 keeps pipe tables close to the GFM model: table cells have **no rowspan or
 colspan syntax**. Markanto's `^` / `<` span metaphor belongs exclusively to the
 explicit fenced Grid subgrammar (§2.7.7).
