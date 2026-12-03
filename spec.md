@@ -3380,10 +3380,15 @@ open brackets of 10.5.1; a table cell is such a sequence (12.3).
    before `(` while a bracket is open in its sequence, or in a wrapper's
    content in one around it. Where the content of a paragraph or of a
    footnote definition would begin with a definition-like label (10.5) or
-   with `[^id]:` (11), the `]` that ends the label is written `\]` if it is a
-   `]` of Text; otherwise the `[` that begins the content is written `\[`. A
-   `\]` leaves the list as it is; any other `]` of Text takes out the last
-   bracket of the list.
+   with `[^id]:` (11), the `]` that ends the label is written `\]` and the
+   label is read anew, as long as that `]` is a `]` of Text: Text
+   `[a]: b]: c` is written `[a\]: b\]: c`. Where it is not, the `[` that
+   begins the content is written `\[` instead, and none of those `]`. Where
+   that `[` opens a link or image of the tree, as in a link whose text begins
+   with the code span `` `a]: b` ``, no escape keeps the line from being read
+   as a definition by CommonMark: it is written as it stands, and the reader
+   reports it (10.5). A `\]` leaves the list as it is; any other `]` of Text
+   takes out the last bracket of the list.
 4. A `[` of Text that was added to the list after the opening bracket of a
    link or image of the tree and is still in it at that link's or image's
    `](`, or any `[` of Text still in the list at a superscript or subscript
