@@ -47,7 +47,10 @@ Each row is an index entry. Its procedure decides; the row does not.
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
 | math-block | CommonMark §4.5 | a formula as its own node | §3.7 | `math.block` |
-| single-tilde | GFM §6.5 | a lone tilde never strikes text by accident | §4.1 | `strikethrough.single` |
+| highlight | CommonMark §6.9 | mark a passage | §4.2 | `highlight.basic` |
+| insertion | CommonMark §6.9 | mark added wording | §4.2 | `insertion.basic` |
+| superscript | CommonMark §6.9 | raise an exponent in plain text | §4.3 | `superscript.basic` |
+| subscript | GFM §6.5 | lower an index in plain text, as Pandoc and comrak write it | §4.3 | `subscript.basic` |
 
 ### 1.4 Examples
 
@@ -2217,10 +2220,9 @@ closer of its own length (`strikethrough.c:49`).
 
 **Reading.** When the inline reader meets a run of `~`:
 
-1. If the run is not 2 characters long, add it as text and stop.
-2. Read the run as the baseline does.
-
-A run of 1 `~` warns nothing.
+1. If the run is 1 character long, read it as a subscript marker (§4.3) and stop.
+2. If the run is not 2 characters long, add it as text and stop.
+3. Read the run as the baseline does.
 
 ```markanto-example
 strikethrough.double
@@ -2235,30 +2237,21 @@ canonical
 ```
 
 ```markanto-example
-strikethrough.single
-~a~
-.
-document
-  paragraph
-    text "~a~"
-.
-canonical
-```
-
-```markanto-example
-strikethrough.single-inside
+strikethrough.subscript-inside
 ~~a ~b~ c~~
 .
 document
   paragraph
     strikethrough
-      text "a ~b~ c"
+      text "a "
+      subscript "b"
+      text " c"
 .
 canonical
 ```
 
 **Canonical form.** A strikethrough writes as `~~`, its children and `~~`. A `~` in text writes without a backslash
-where it cannot read as part of a delimiter run of 2.
+where it cannot read as part of a delimiter run of 2 or as a subscript marker.
 
 ```markanto-example
 strikethrough.text-tildes
@@ -2270,3 +2263,215 @@ document
 .
 canonical
 ```
+
+### 4.2 Highlight and insertion
+
+**Baseline.** `=` and `+` are ordinary characters (CommonMark §6.9).
+
+**Definition.** A **highlight** is a `mark`. An **insertion** is an `insert`. The children of each are inlines.
+
+**Reading.** When the inline reader meets a run of `=` or `+`:
+
+1. If the run is not 2 characters long, add it as text and stop.
+2. Otherwise read the run as a delimiter run of `*`: it can open when it is left-flanking and close when it is
+   right-flanking (CommonMark §6.2).
+
+In process emphasis (CommonMark §6.3), a `==` or `++` closer matches the nearest opener of its character, as a `**`
+closer does. The inlines between them become the children of a `mark` or an `insert`.
+
+An unmatched run warns nothing.
+
+```markanto-example
+highlight.basic
+==a==
+.
+document
+  paragraph
+    mark
+      text "a"
+.
+canonical
+```
+
+```markanto-example
+highlight.soft-break
+==a
+b==
+.
+document
+  paragraph
+    mark
+      text "a"
+      softBreak
+      text "b"
+.
+canonical
+```
+
+```markanto-example
+highlight.run-three
+===a===
+.
+document
+  paragraph
+    text "===a==="
+.
+canonical
+```
+
+```markanto-example
+insertion.basic
+++a++
+.
+document
+  paragraph
+    insert
+      text "a"
+.
+canonical
+```
+
+```markanto-example
+insertion.not-flanking
+C++ and C++
+.
+document
+  paragraph
+    text "C++ and C++"
+.
+canonical
+```
+
+**Canonical form.** A highlight writes as `==`, its children and `==`. An insertion writes as `++`, its children and
+`++`.
+
+### 4.3 Superscript and subscript
+
+**Baseline.** `^` is an ordinary character (CommonMark §6.9). A footnote reference starts with `[^` (cmark-gfm
+footnotes). A run of 1 `~` is a strikethrough delimiter run (GFM §6.5).
+
+**Definition.** A **superscript** is a `superscript`. A **subscript** is a `subscript`. Each holds its text in the
+field `value`. Its **marker** is a run of 1 `^` for a superscript and a run of 1 `~` for a subscript.
+
+**Reading.** When the inline reader meets a run of `^`, or a run of 1 `~` (§4.1):
+
+1. If the run is not a marker, add it as text and stop.
+2. If the run is `^` and directly follows an unescaped `[`, add it as text and stop.
+3. Scan the characters after the run. A backslash followed by an ASCII punctuation character or a space escapes that
+   character.
+4. Stop the scan at the first unescaped space, tab or line ending, or at the first unescaped character of the
+   run's kind (`^` or `~`).
+5. If the scan stopped at a space, a tab, a line ending or the end of the inline content, add the run as text and
+   stop.
+6. If the scan stopped at a run that is not the same marker, add the opening run as text and stop.
+7. If no character lies between the two runs, add the opening run as text and stop.
+8. Add a superscript or subscript. Its `value` is the characters between the runs, each escape replaced by the
+   character it escapes. Continue after the closing run.
+
+A run that stays text warns nothing.
+
+```markanto-example
+superscript.basic
+m^2^
+.
+document
+  paragraph
+    text "m"
+    superscript "2"
+.
+canonical
+```
+
+```markanto-example
+superscript.space
+x^2 + y^2
+.
+document
+  paragraph
+    text "x^2 + y^2"
+.
+canonical
+```
+
+```markanto-example
+superscript.escaped-space
+^a\ b^
+.
+document
+  paragraph
+    superscript "a b"
+.
+canonical
+```
+
+```markanto-example
+superscript.literal
+^*a*^
+.
+document
+  paragraph
+    superscript "*a*"
+.
+canonical
+```
+
+```markanto-example
+superscript.double-caret
+^^a^^
+.
+document
+  paragraph
+    text "^^a^^"
+.
+canonical
+```
+
+```markanto-example
+superscript.footnotes
+a[^1][^2]
+
+[^1]: b
+
+[^2]: c
+.
+document
+  paragraph
+    text "a"
+    footnoteReference label="1"
+    footnoteReference label="2"
+  footnoteDefinition label="1"
+    paragraph
+      text "b"
+  footnoteDefinition label="2"
+    paragraph
+      text "c"
+.
+canonical
+```
+
+```markanto-example
+subscript.basic
+H~2~O
+.
+document
+  paragraph
+    text "H"
+    subscript "2"
+    text "O"
+.
+canonical
+```
+
+```markanto-example
+subscript.space
+Tag 4~5 und 7~8
+.
+document
+  paragraph
+    text "Tag 4~5 und 7~8"
+.
+canonical
+```
+
+**Canonical form.** A superscript writes as `^`, its `value` and `^`. A subscript writes as `~`, its `value` and
+`~`. In the `value`, each space, `\` and character of the marker writes with a backslash before it.
