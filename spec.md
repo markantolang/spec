@@ -44,6 +44,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | definitions-kept | CommonMark §4.7, cmark-gfm footnotes | keep the text of every definition | §3.4 | `definitions.footnote-unused` |
 | footnote-binding | cmark-gfm footnotes | the definition that starts first binds | §3.4 | `definitions.footnote-nested-duplicate` |
 | footnote-blank-line | cmark-gfm footnotes | a line of spaces is blank, as in CommonMark | §3.4 | `definitions.footnote-space-line` |
+| definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 
 ### 1.4 Examples
 
@@ -131,8 +132,10 @@ An **ID-line block** is a block that holds one block-ID line. It never stays in 
 | image block, resource block | line-end ID (§5) | block-ID line directly after it | — |
 | fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | — |
 | thematic break, table, list, block quote, definition list, code block, math block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
+| definition item | line-end ID on the last line of its term (§3.5) | block-ID line directly after its term | `definition-list.item-id` |
 
-An HTML block and a link reference definition carry no `id`. A list item, a table row and a table cell carry none.
+An HTML block and a link reference definition carry no `id`. A list item, a definition details, a table row and a table
+cell carry none.
 
 **Reading.** At a block start:
 
@@ -1405,3 +1408,304 @@ written:
 2. Its children follow after 1 space, from the same line on.
 3. Every further line of the children is indented 4 spaces, and a blank line separates two children.
 4. A link reference definition is written as chapter 6 says.
+
+### 3.5 Definition lists
+
+**Baseline.** A line that starts with `:` is paragraph text (CommonMark §4.8). After a paragraph line it continues
+that paragraph; after a blank line it starts one.
+
+**Definition.** A **definition marker** is a `:` after up to 3 spaces of indentation, followed by a space, a tab or
+the end of the line. The content after it starts as after a bullet list marker (CommonMark §5.2): its **content
+column** is the column after the marker and 1 to 4 spaces; after 5 or more spaces, or at the end of the line, it is
+the column after the marker and 1 space.
+
+A **definition list** is a `definitionList`. Its children are `definitionItem`s. A definition item holds a **term**,
+the inlines of one paragraph, and one or more `definitionDetails`, one for each of its markers. A definition details
+holds blocks. It continues on a line indented to its content column, and on a blank line when it holds a block.
+
+**Reading.** At a block start, when the line starts with a definition marker, let C be the innermost container
+block the line reaches:
+
+1. If a paragraph is open as the last child of C, call it P, and let the item be **tight**.
+2. Otherwise, if the last child of C is a paragraph, call it P, and let the item be **loose**.
+3. Otherwise, if the last child of C is a definition list, add a definition details at the marker to the last item of
+   that list, and stop.
+4. Otherwise the line reads as in the baseline, and stop.
+5. If P is open, finalise it: this removes its link reference definitions and reads its block ID (§3.1).
+6. If nothing remains of P, the line starts a paragraph, and stop.
+7. Remove P from C.
+8. If the previous sibling of P is a definition list, add a definition item to it.
+9. Otherwise put a definition list in the place of P, with a definition item.
+10. Set the item's term to the inlines of P, and its `id` to the `id` of P.
+11. Add a definition details at the marker to the item.
+
+When a definition item closes:
+
+12. If step 2 made it loose, keep `tight` false.
+13. Otherwise, if a blank line stands between two blocks of one of its definition details, set `tight` to false.
+14. Otherwise set `tight` to true.
+
+A definition marker with no paragraph before it warns nothing: its line reads as in the baseline.
+
+```markanto-example
+definition-list.tight
+Apple
+: A fruit.
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+.
+canonical
+```
+
+```markanto-example
+definition-list.loose
+Apple
+
+: A fruit.
+.
+document
+  definitionList
+    definitionItem tight=false
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+.
+canonical
+```
+
+```markanto-example
+definition-list.several-details
+Apple
+: A fruit.
+: A company.
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+      definitionDetails
+        paragraph
+          text "A company."
+.
+canonical
+```
+
+```markanto-example
+definition-list.several-items
+Apple
+: A fruit.
+
+Pear
+: Another fruit.
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+    definitionItem tight=true
+      term:
+        text "Pear"
+      definitionDetails
+        paragraph
+          text "Another fruit."
+.
+canonical
+```
+
+```markanto-example
+definition-list.term-lines
+Red
+apple
+: A fruit.
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Red"
+        softBreak
+        text "apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+.
+canonical
+```
+
+```markanto-example
+definition-list.blocks
+Apple
+: A fruit.
+
+  It grows on trees.
+.
+document
+  definitionList
+    definitionItem tight=false
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+        paragraph
+          text "It grows on trees."
+.
+written:
+Apple
+
+: A fruit.
+
+  It grows on trees.
+```
+
+```markanto-example
+definition-list.lazy
+Apple
+: A fruit
+that grows.
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit"
+          softBreak
+          text "that grows."
+.
+written:
+Apple
+: A fruit
+  that grows.
+```
+
+```markanto-example
+definition-list.empty-details
+Apple
+:
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Apple"
+      definitionDetails
+.
+canonical
+```
+
+```markanto-example
+definition-list.item-id
+Apple {#apple}
+: A fruit.
+.
+document
+  definitionList
+    definitionItem tight=true id="apple"
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+.
+canonical
+```
+
+```markanto-example
+definition-list.list-id
+Apple
+: A fruit.
+{#fruits}
+.
+document
+  definitionList id="fruits"
+    definitionItem tight=true
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+.
+canonical
+```
+
+```markanto-example
+definition-list.no-term
+# Fruit
+: A fruit.
+.
+document
+  heading level=1
+    text "Fruit"
+  paragraph
+    text ": A fruit."
+.
+written:
+# Fruit
+
+: A fruit.
+```
+
+```markanto-example
+definition-list.list-item
+- Apple
+: A fruit.
+.
+document
+  list ordered=false tight=true
+    listItem
+      paragraph
+        text "Apple"
+        softBreak
+        text ": A fruit."
+.
+written:
+- Apple
+  \: A fruit.
+```
+
+```markanto-example
+definition-list.reference-only
+[a]: /u
+: A fruit.
+.
+document
+  definition label="a" url="/u"
+  paragraph
+    text ": A fruit."
+.
+warning definition/unused
+written:
+[a]: /u
+
+: A fruit.
+```
+
+**Canonical form.**
+
+1. A blank line separates two definition items.
+2. An item writes its term as a paragraph, with its `id` as a line-end ID on the term's last line.
+3. A loose item writes a blank line after its term.
+4. Each definition details follows on its own line: `:`, then 1 space and its first block from the same line on.
+5. Every further line of the details is indented 2 spaces.
+6. In a loose item, a blank line separates two blocks of one details.
+7. An empty definition details is `:` alone.
