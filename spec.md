@@ -46,6 +46,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | footnote-blank-line | cmark-gfm footnotes | a line of spaces is blank, as in CommonMark | §3.4 | `definitions.footnote-space-line` |
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
+| math-block | CommonMark §4.5 | a formula as its own node | §3.7 | `math.block` |
 
 ### 1.4 Examples
 
@@ -1929,3 +1930,116 @@ canonical
 1. A block quote with an `attribution` writes it after its last child, separated by a line `>`.
 2. The attribution's first line is `> -- ` and its inlines; each further line starts with `> `.
 3. A paragraph that is not an attribution but would read as one writes its leading `--` as `\--`.
+
+### 3.7 Math blocks
+
+**Baseline.** A fenced code block whose info string starts with `math` is a code block (CommonMark §4.5). A block
+between two `$$` lines is paragraph text.
+
+**Definition.** A **math block** is a `mathBlock`. It holds a formula as literal text, in the field `value`, and the
+rest of its info string, in the field `info`. The **first word** of an info string is its text up to the first space
+or tab. The **rest** is the text after the first word and the spaces or tabs that follow it.
+
+**Reading.** In postprocessing, for each code block:
+
+1. If it is not a fenced code block, stop.
+2. If the first word of its info string is not exactly `math`, stop.
+3. Replace it by a math block with the same `value` and `id`.
+4. If the rest of its info string is not empty, set the math block's `info` to it.
+
+A code block that stays a code block warns nothing.
+
+````markanto-example
+math.block
+```math
+x^2
+```
+.
+document
+  mathBlock "x^2\n"
+.
+canonical
+````
+
+````markanto-example
+math.tilde
+~~~math
+x^2
+~~~
+.
+document
+  mathBlock "x^2\n"
+.
+written:
+```math
+x^2
+```
+````
+
+````markanto-example
+math.info
+```math display
+x^2
+```
+.
+document
+  mathBlock info="display" "x^2\n"
+.
+canonical
+````
+
+````markanto-example
+math.empty
+```math
+```
+.
+document
+  mathBlock ""
+.
+canonical
+````
+
+````markanto-example
+math.id
+```math
+x^2
+```
+{#e}
+.
+document
+  mathBlock id="e" "x^2\n"
+.
+canonical
+````
+
+````markanto-example
+math.case
+```Math
+x^2
+```
+.
+document
+  codeBlock info="Math" "x^2\n"
+.
+canonical
+````
+
+````markanto-example
+math.dollars
+$$
+x^2
+$$
+.
+document
+  paragraph
+    text "$$"
+    softBreak
+    text "x^2"
+    softBreak
+    text "$$"
+.
+canonical
+````
+
+**Canonical form.** A math block writes as a fenced code block (chapter 6) whose info string is `math`, followed by
+1 space and its `info` if it has one.
