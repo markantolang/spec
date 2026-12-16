@@ -2273,8 +2273,9 @@ document
 canonical
 ```
 
-**Canonical form.** A strikethrough writes as `~~`, its children and `~~`. A `~` in text writes without a backslash
-where it cannot read as part of a delimiter run of 2 or as a subscript marker.
+**Canonical form.** A strikethrough writes as `~~`, its children and `~~`. A `~` in text is escaped where it could
+read as part of a delimiter run of 2 or as a subscript marker, and where it stands between two letters or digits,
+since GitHub reads such a single `~` as strikethrough (§6.3). Elsewhere it writes without a backslash.
 
 ```markanto-example
 strikethrough.text-tildes
@@ -2284,7 +2285,8 @@ document
   paragraph
     text "Tag 4~5 und 7~8, ~/dev"
 .
-canonical
+written:
+Tag 4\~5 und 7\~8, ~/dev
 ```
 
 ### 4.2 Highlight and insertion
@@ -3232,3 +3234,380 @@ canonical
 **Canonical form.** A resource block writes `<m`, its kind, its attributes as §5.2 writes them, `>`, its link, and
 `</m>`. With a caption, a `\`, a line ending and the caption as an emphasis stand before `</m>`. An `imageBlock` with
 `attrs` writes the same way, without a kind, with its image in place of the link.
+
+## 6. Canonical writing
+
+The canonical writing of a tree is the text that this chapter, §2.3 and the canonical forms of chapters 3 to 5 give
+it. Where a rule says "where it reads back", the spelling is used where reading the written text gives the same nodes
+at that place; otherwise the rule's other spelling is used.
+
+### 6.1 Blocks
+
+1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
+   each other, and the blocks of an item follow each other, without a blank line.
+2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation.
+3. **Heading.** `#` as often as its level, a space and its inlines; an empty heading is the `#` run alone. A heading
+   of level 1 or 2 that holds a soft or hard break is written as its lines and a line `===` or `---` (CommonMark
+   §4.3).
+4. **Thematic break.** `***`.
+5. **Code block.** A fence of backticks, 3 long or one longer than the longest backtick run in the content, then the
+   info string, the content and the fence again. If the info string holds a backtick, the fence is of tildes, by the
+   same length rule for tildes. A code block read from indentation is written fenced.
+6. **HTML block.** Its value unchanged.
+7. **Block quote.** Each line of its content after `> `; an empty line of it is `>`.
+8. **List.** A bullet list item starts with `-`, an ordered one with the list's `start` plus the item's index and
+   `.`. A list that directly follows a list of the same kind in the same parent uses `*` or `)` instead, and the next
+   one again `-` or `.`. One space follows the marker, and every further line of the item is indented to the column
+   after it. An empty item is its marker alone. A task item puts `[ ]` or `[x]` and a space after that space.
+9. **Table.** Each row is `| `, its cells separated by ` | `, and ` |`. The delimiter row writes `---`, `:--`, `--:`
+   or `:-:` for no, left, right and centre alignment. Columns are not padded to a common width.
+10. **Link reference definition.** `[`, its label as stored, `]: `, its destination and, if it has one, a space and
+    its title, both as §6.2 writes them.
+
+```markanto-example
+writing.lists
+* one
+* two
+
+3) three
+3) four
+.
+document
+  list ordered=false tight=true
+    listItem
+      paragraph
+        text "one"
+    listItem
+      paragraph
+        text "two"
+  list ordered=true start=3 tight=true
+    listItem
+      paragraph
+        text "three"
+    listItem
+      paragraph
+        text "four"
+.
+written:
+- one
+- two
+
+3. three
+4. four
+```
+
+```markanto-example
+writing.adjacent-lists
+- one
+
+* two
+.
+document
+  list ordered=false tight=true
+    listItem
+      paragraph
+        text "one"
+  list ordered=false tight=true
+    listItem
+      paragraph
+        text "two"
+.
+canonical
+```
+
+```markanto-example
+writing.content-column
+1. one
+
+   - two
+.
+document
+  list ordered=true start=1 tight=false
+    listItem
+      paragraph
+        text "one"
+      list ordered=false tight=true
+        listItem
+          paragraph
+            text "two"
+.
+canonical
+```
+
+```markanto-example
+writing.setext
+Title
+=====
+.
+document
+  heading level=1
+    text "Title"
+.
+written:
+# Title
+```
+
+```markanto-example
+writing.setext-kept
+Two
+lines
+---
+.
+document
+  heading level=2
+    text "Two"
+    softBreak
+    text "lines"
+.
+written:
+Two
+lines
+---
+```
+
+````markanto-example
+writing.code
+    indented
+.
+document
+  codeBlock "indented\n"
+.
+written:
+```
+indented
+```
+````
+
+`````markanto-example
+writing.code-fence-length
+~~~ md
+```
+x
+```
+~~~
+.
+document
+  codeBlock info="md" "```\nx\n```\n"
+.
+written:
+```` md
+```
+x
+```
+````
+`````
+
+```markanto-example
+writing.table
+|Name|Ort|
+|:-|-:|
+|Anna|Köln|
+.
+document
+  table align=["left","right"]
+    head:
+      tableRow
+        tableCell
+          text "Name"
+        tableCell
+          text "Ort"
+    body:
+      tableRow
+        tableCell
+          text "Anna"
+        tableCell
+          text "Köln"
+.
+written:
+| Name | Ort |
+| :-- | --: |
+| Anna | Köln |
+```
+
+### 6.2 Inlines
+
+1. **Text.** Its characters, with the escapes of §6.3 and the character references of §6.4.
+2. **Breaks.** A soft break is a line ending; a hard break is `\` and a line ending.
+3. **Emphasis and strong.** `*` and `**` around the children, where it reads back; otherwise `_` and `__`.
+4. **Code span.** The fewest backticks such that the content holds no run of that length, around the content. One
+   space stands inside each side when the content begins or ends with a backtick, or begins and ends with a space and
+   holds a character other than a space.
+5. **Autolink spelling.** A link with no title and no `reference`, whose children are one text equal to its URL, or
+   to its URL without a leading `http://` where that text begins with `www.`, or without a leading `mailto:` where
+   that text is an e-mail address, is written as that text, bare, where it reads back (GFM §6.9); otherwise as
+   `<`, the URL and `>`.
+6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
+   reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
+   one, and `)`. An image adds `!` before and writes its `alt` as the children.
+7. **Destination.** Bare when it is not empty, holds no space, tab or control character, and its parentheses are
+   balanced; otherwise between `<` and `>`, with `<` and `>` escaped.
+8. **Title.** Between `"` and `"`, with `"` escaped.
+9. **HTML inline.** Its value unchanged.
+
+```markanto-example
+writing.emphasis
+_one_ and __two__
+.
+document
+  paragraph
+    emphasis
+      text "one"
+    text " and "
+    strong
+      text "two"
+.
+written:
+*one* and **two**
+```
+
+```markanto-example
+writing.nested-emphasis
+*_word_*
+.
+document
+  paragraph
+    emphasis
+      emphasis
+        text "word"
+.
+canonical
+```
+
+```markanto-example
+writing.autolinks
+<https://example.com> and www.example.com
+.
+document
+  paragraph
+    link url="https://example.com"
+      text "https://example.com"
+    text " and "
+    link url="http://www.example.com"
+      text "www.example.com"
+.
+written:
+https://example.com and www.example.com
+```
+
+```markanto-example
+writing.autolink-angle
+<https://example.com/a.>
+.
+document
+  paragraph
+    link url="https://example.com/a."
+      text "https://example.com/a."
+.
+canonical
+```
+
+```markanto-example
+writing.link
+[a](<my file.pdf> 'The "best" one')
+.
+document
+  paragraph
+    link url="my file.pdf" title="The \"best\" one"
+      text "a"
+.
+written:
+[a](<my file.pdf> "The \"best\" one")
+```
+
+```markanto-example
+writing.code-span
+`` a`b `` and `` `c` ``
+.
+document
+  paragraph
+    codeSpan "a`b"
+    text " and "
+    codeSpan "`c`"
+.
+written:
+``a`b`` and `` `c` ``
+```
+
+### 6.3 Escapes
+
+A character in text is escaped with a backslash where its neighbours in the written text could make it begin, end or
+belong to a construct, and nowhere else. "At a line start" means first on a line of a paragraph or of a heading
+written in setext, after the prefixes of its containers.
+
+| Character | Escaped where | Example |
+| --- | --- | --- |
+| `\` | it is followed by an ASCII punctuation character or a line ending | `writing.escapes` |
+| `*`, `_` | each character of a delimiter run that can open or close (CommonMark §6.2, with §4.5) | `writing.escapes` |
+| `~` | each character of a run of 2 that can open or close; a single `~` that §4.3 would read as a marker, or that stands between two letters or digits | `strikethrough.text-tildes` |
+| `^` | a single `^` that §4.3 would read as a marker | `superscript.literal` |
+| `=`, `+` | each character of a run of 2 that can open or close (§4.2) | `insertion.not-flanking` |
+| `$` | where §4.4 says | `inline-math.prices` |
+| `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
+| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker; in a link's children or an image's `alt`, always | `writing.no-escapes` |
+| `]` | in a link's children or an image's `alt` | — |
+| `!` | before a `[` that begins a link | — |
+| `<` | before an ASCII letter, `/`, `!` or `?` | `metadata.malformed` |
+| `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
+| `:` | after `http`, `https` or `ftp`, where the text would read as an extended autolink (GFM §6.9); at a line start before a space, a tab or `::` | `writing.escapes` |
+| `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
+| `{` | where it begins an ID brace that §3.1 would read | `block-id.malformed-heading` |
+| `|` | in a table cell; at the start of a line that could be the delimiter row of a table whose header is the line before | — |
+| `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading, a run at the end after a space | `writing.escapes` |
+| `>` | at a line start | — |
+| `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | — |
+| `-` | the first of `-- ` that §3.6 would read as a credit | `attribution.not-last` |
+| `=`, `_` | the first of a line that could be a setext underline, a thematic break or a lined fence | — |
+| `.`, `)` | after 1 to 9 digits at a line start, before a space, a tab or the end of the line | `writing.escapes` |
+| `` ` ``, `~` | the first of a run of 3 or more at a line start | — |
+
+```markanto-example
+writing.no-escapes
+2 * 3 * 4 und snake_case_name, [Anmerkung] und C# ist gut.
+.
+document
+  paragraph
+    text "2 * 3 * 4 und snake_case_name, [Anmerkung] und C# ist gut."
+.
+canonical
+```
+
+```markanto-example
+writing.escapes
+\# Kein Titel
+1986\. war gut, \*a\* und \`x\` und a \&amp; b und https\://example.com
+## Ende \#
+.
+document
+  paragraph
+    text "# Kein Titel"
+    softBreak
+    text "1986. war gut, *a* und `x` und a &amp; b und https://example.com"
+  heading level=2
+    text "Ende #"
+.
+written:
+\# Kein Titel
+1986\. war gut, \*a\* und \`x` und a \&amp; b und https\://example.com
+## Ende \#
+```
+
+### 6.4 Character references
+
+1. A space or tab at the start of a line of text, or at its end before a line ending, is written `&#x20;` or `&#x9;`.
+2. A U+FEFF at the start of the text is written `&#xFEFF;` (§2.3).
+
+```markanto-example
+writing.edge-space
+a&#32;
+b
+.
+document
+  paragraph
+    text "a "
+    softBreak
+    text "b"
+.
+written:
+a&#x20;
+b
+```
