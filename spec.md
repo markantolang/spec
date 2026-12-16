@@ -39,6 +39,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | block-id | CommonMark §4.2, §4.8 | name a block for links and tracking | §3.1 | `block-id.paragraph` |
 | fenced-container | CommonMark §4.8 | group blocks anywhere, nested | §3.2 | `fenced.typed` |
 | container-attributes | CommonMark §4.8 | address and configure a container | §3.2 | `fenced.attributes` |
+| lined-container | CommonMark §4.1 | group top-level blocks under a readable header | §3.3 | `lined.typed` |
 
 ### 1.4 Examples
 
@@ -857,3 +858,272 @@ x
 5. The closer is `:::`, at the opener's indentation.
 6. A `container` whose `containerType` is null has a `title` that is null or starts with a character other than a
    TYPE character.
+
+### 3.3 Lined containers
+
+**Baseline.** A line of 3 underscores is a thematic break (CommonMark §4.1). It may interrupt a paragraph, so a
+paragraph line above it stays a paragraph.
+
+**Definition.** An **underscore fence** is a line of up to 3 spaces of indentation, exactly 3 `_`, and optional spaces
+or tabs.
+
+A **lined container** is a `container` whose `form` is `"lined"`. It is a child of the document. It opens at a
+**header line** directly followed by an underscore fence, and it closes at the next underscore fence that reaches it.
+It continues on every line until it closes. A **letter** is a character of Unicode general category L.
+
+**Reading.** At a block start, when the line is an underscore fence:
+
+1. If the innermost container block the line reaches is an open lined container, close it and every block open
+   inside it.
+2. Otherwise, if all of the following hold, open a lined container:
+   1. the innermost container block the line reaches is the document;
+   2. a paragraph is open directly above the line, as a child of the document;
+   3. the paragraph has exactly one line;
+   4. that line starts with a letter.
+3. If step 2 opened a lined container, remove the paragraph, and keep its line as the container's header line.
+4. If neither step 1 nor step 2 applied, the line reads as in the baseline.
+
+When a lined container closes:
+
+5. Read its header line as a header (§3.2).
+
+At the end of the document:
+
+6. If a lined container is still open, put a paragraph holding its header line in its place.
+7. Put a thematic break after that paragraph.
+8. Move the container's children after the thematic break, in order.
+9. Warn `container/unclosed`.
+
+The fallback of an unclosed lined container is A: its text reads as in the baseline. Its children keep their reading,
+since a lined container changes no line it holds.
+
+```markanto-example
+lined.typed
+Note
+___
+
+Body.
+___
+.
+document
+  container form="lined" containerType="Note"
+    paragraph
+      text "Body."
+.
+canonical
+```
+
+```markanto-example
+lined.title-and-id
+Note Read this first {#a}
+___
+
+Body.
+___
+.
+document
+  container form="lined" containerType="Note" title="Read this first" id="a"
+    paragraph
+      text "Body."
+.
+canonical
+```
+
+```markanto-example
+lined.no-blank-line
+Note
+___
+Body.
+___
+.
+document
+  container form="lined" containerType="Note"
+    paragraph
+      text "Body."
+.
+written:
+Note
+___
+
+Body.
+___
+```
+
+```markanto-example
+lined.empty
+Note
+___
+___
+.
+document
+  container form="lined" containerType="Note"
+.
+canonical
+```
+
+```markanto-example
+lined.after-heading
+# Title
+Note
+___
+
+Body.
+___
+.
+document
+  heading level=1
+    text "Title"
+  container form="lined" containerType="Note"
+    paragraph
+      text "Body."
+.
+written:
+# Title
+
+Note
+___
+
+Body.
+___
+```
+
+```markanto-example
+lined.fenced-inside
+Note
+___
+
+::: tip
+x
+:::
+___
+.
+document
+  container form="lined" containerType="Note"
+    container form="fenced" containerType="tip"
+      paragraph
+        text "x"
+.
+canonical
+```
+
+```markanto-example
+lined.id-line-after
+Note
+___
+___
+{#a}
+.
+document
+  container form="lined" containerType="Note" id="a"
+.
+written:
+Note {#a}
+___
+___
+```
+
+A line of 3 underscores that opens and closes nothing is a thematic break.
+
+```markanto-example
+lined.inside-fenced
+::: tip
+x
+___
+:::
+.
+document
+  container form="fenced" containerType="tip"
+    paragraph
+      text "x"
+    thematicBreak
+.
+written:
+::: tip
+x
+
+***
+:::
+```
+
+```markanto-example
+lined.two-lines
+One
+Two
+___
+.
+document
+  paragraph
+    text "One"
+    softBreak
+    text "Two"
+  thematicBreak
+.
+written:
+One
+Two
+
+***
+```
+
+```markanto-example
+lined.not-a-letter
+"Note"
+___
+.
+document
+  paragraph
+    text "\"Note\""
+  thematicBreak
+.
+written:
+"Note"
+
+***
+```
+
+```markanto-example
+lined.four-underscores
+Note
+____
+.
+document
+  paragraph
+    text "Note"
+  thematicBreak
+.
+written:
+Note
+
+***
+```
+
+```markanto-example
+lined.unclosed
+Note
+___
+
+Body.
+.
+document
+  paragraph
+    text "Note"
+  thematicBreak
+  paragraph
+    text "Body."
+.
+warning container/unclosed
+written:
+Note
+
+***
+
+Body.
+```
+
+**Canonical form.**
+
+1. The header line is the `containerType`, then the `title`, `id` and `attrs` as in a fenced opener (§3.2).
+2. `___` follows on the next line.
+3. A blank line and the children follow, if there are any.
+4. The closer `___` follows directly after the last child.
+5. The `containerType` of a lined container starts with a letter.
