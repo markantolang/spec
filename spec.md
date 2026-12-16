@@ -55,6 +55,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | cjk-flanking | CommonMark §6.2, GFM §6.5 | emphasis beside CJK punctuation without spaces | §4.5 | `cjk.korean-strong` |
 | image-block | CommonMark §4.8, §6.4 | an image as a block of its own, with an `id` | §5.1 | `image-block.alone` |
 | caption | CommonMark §4.8, §6.4 | keep a description with its image | §5.1 | `image-block.caption` |
+| metadata-span | CommonMark §6.6 | state the language or data of a passage | §5.2 | `metadata.span` |
 
 ### 1.4 Examples
 
@@ -2746,7 +2747,8 @@ leaves to the user agent whether such a break shows as a space.
 **Baseline.** An image alone in a paragraph is an `image` inside a `paragraph` (CommonMark §6.4). An emphasis on the
 next line joins the same paragraph, after a soft or hard line break (CommonMark §6.7, §6.8).
 
-**Reading.** In postprocessing, before the ID-line blocks of §3.1 are visited, visit each paragraph:
+**Reading.** In postprocessing, after the metadata spans of §5.2 and before the ID-line blocks of §3.1, visit each
+paragraph:
 
 1. If the paragraph holds exactly one node and it is an `image`, the image has no caption.
 2. Otherwise, if the paragraph holds exactly three nodes, an `image`, a `softBreak` or `hardBreak`, and an
@@ -2881,3 +2883,190 @@ canonical
 
 **Canonical form.** An `imageBlock` writes its image. With a caption, a `\`, a line ending and the caption as an
 emphasis follow.
+
+### 5.2 Metadata spans
+
+**Baseline.** `<m lang=fr>` and `</m>` are raw HTML (CommonMark §6.6): an open tag and a closing tag, each an
+`htmlInline` node.
+
+**Definition.** An **m opener** is an `htmlInline` node that is an open tag with the tag name `m`, not ending with
+`/>`. An **m closer** is an `htmlInline` node that is a closing tag with the tag name `m`. The tag name matches only
+in lowercase.
+
+An m opener's attributes are **well-formed** when all of the following hold:
+
+1. it has one or more attributes;
+2. each attribute name is `lang`, or `data-` followed by one or more of `a`–`z`, `0`–`9`, `_`, `.` and `-`;
+3. each attribute has a value;
+4. no attribute name stands twice.
+
+An attribute's value is the text between its quotes, or the unquoted value, with its character references decoded
+(CommonMark §2.5).
+
+**Reading.** In postprocessing, take each run of sibling inline nodes: the inline children of a node, or the nodes
+of a field that holds inlines. Visit its nodes in order, with an empty stack:
+
+1. At an m opener, push it.
+2. At an m closer, if the stack is empty, warn `metadata/unpaired`, and continue.
+3. Pop the top opener. The two form a pair.
+4. If the opener's attributes are well-formed, replace the opener, the closer and the nodes between them by a
+   `metadataSpan`. Its `attrs` are the attributes in their order, and its children are the nodes between them.
+5. Otherwise leave them in place, and warn `metadata/attributes`.
+6. At the end of the nodes, for each opener left on the stack, warn `metadata/unpaired`.
+
+A pair forms only between nodes of the same parent. A `/>` tag named `m` warns `metadata/unpaired`. The fallback is
+A: an unpaired or malformed tag stays an `htmlInline` node.
+
+```markanto-example
+metadata.span
+A <m lang=fr>Bonjour</m> here.
+.
+document
+  paragraph
+    text "A "
+    metadataSpan attrs={"lang":"fr"}
+      text "Bonjour"
+    text " here."
+.
+canonical
+```
+
+```markanto-example
+metadata.as-written
+<m lang=de-DE data-role=term>Hallo</m>
+.
+document
+  paragraph
+    metadataSpan attrs={"lang":"de-DE","data-role":"term"}
+      text "Hallo"
+.
+canonical
+```
+
+```markanto-example
+metadata.single-quotes
+A <m data-label='Tom "T"'>cat</m>.
+.
+document
+  paragraph
+    text "A "
+    metadataSpan attrs={"data-label":"Tom \"T\""}
+      text "cat"
+    text "."
+.
+canonical
+```
+
+```markanto-example
+metadata.reference
+<m data-label="Tom &amp; Jerry">cartoon</m>
+.
+document
+  paragraph
+    metadataSpan attrs={"data-label":"Tom & Jerry"}
+      text "cartoon"
+.
+written:
+<m data-label="Tom & Jerry">cartoon</m>
+```
+
+```markanto-example
+metadata.nested
+<m lang=de>Ein <m lang=fr>mot</m> *hier*</m>
+.
+document
+  paragraph
+    metadataSpan attrs={"lang":"de"}
+      text "Ein "
+      metadataSpan attrs={"lang":"fr"}
+        text "mot"
+      text " "
+      emphasis
+        text "hier"
+.
+canonical
+```
+
+```markanto-example
+metadata.lines
+A <m lang=fr>bon
+jour</m>.
+.
+document
+  paragraph
+    text "A "
+    metadataSpan attrs={"lang":"fr"}
+      text "bon"
+      softBreak
+      text "jour"
+    text "."
+.
+canonical
+```
+
+```markanto-example
+metadata.unpaired
+A <m lang=fr>Bonjour.
+.
+document
+  paragraph
+    text "A "
+    htmlInline "<m lang=fr>"
+    text "Bonjour."
+.
+warning metadata/unpaired
+canonical
+```
+
+```markanto-example
+metadata.crossing
+*<m lang=fr>Bonjour*</m>
+.
+document
+  paragraph
+    emphasis
+      htmlInline "<m lang=fr>"
+      text "Bonjour"
+    htmlInline "</m>"
+.
+warning metadata/unpaired
+warning metadata/unpaired
+canonical
+```
+
+```markanto-example
+metadata.malformed
+<m lnag=fr>Bonjour</m> and <m>cat</m>
+.
+document
+  paragraph
+    htmlInline "<m lnag=fr>"
+    text "Bonjour"
+    htmlInline "</m>"
+    text " and "
+    htmlInline "<m>"
+    text "cat"
+    htmlInline "</m>"
+.
+warning metadata/attributes
+warning metadata/attributes
+canonical
+```
+
+```markanto-example
+metadata.other-tags
+<M lang=fr>Bonjour</M>
+.
+document
+  paragraph
+    htmlInline "<M lang=fr>"
+    text "Bonjour"
+    htmlInline "</M>"
+.
+canonical
+```
+
+**Canonical form.** A `metadataSpan` writes `<m`, each attribute after 1 space in its order, `>`, its children and
+`</m>`. An attribute is its name, `=` and its value. The value is bare when it can be (CommonMark §6.6). Otherwise it
+stands in `"`, or in `'` when it holds a `"` and no `'`, and with a `"` and a `'` it stands in `"` with each `"`
+written `&quot;`. An `&` that would begin a character reference is written `&amp;`.
