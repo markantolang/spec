@@ -19,8 +19,9 @@ A construct this specification does not name reads as in the baseline. "CommonMa
 ### 1.2 Reading, writing and warnings
 
 1. Every input of well-formed UTF-8 reads as a tree. Chapter 7 defines the tree.
-2. A **warning** reports a faulty part of one of Markanto's own constructs. It has a code and a source range.
-3. A warning comes with a fallback of one of two kinds:
+2. A **warning** reports a faulty part of one of Markanto's own constructs, or a definition that a baseline reader
+   drops (§3.4). It has a code and a source range.
+3. A warning on an own construct comes with a fallback of one of two kinds:
    1. **Fallback A:** the construct is not recognised, and its text reads as in the baseline.
    2. **Fallback B:** the construct is recognised and one of its parts is faulty. That part stays text where it
       stands.
@@ -40,6 +41,9 @@ Each row is an index entry. Its procedure decides; the row does not.
 | fenced-container | CommonMark §4.8 | group blocks anywhere, nested | §3.2 | `fenced.typed` |
 | container-attributes | CommonMark §4.8 | address and configure a container | §3.2 | `fenced.attributes` |
 | lined-container | CommonMark §4.1 | group top-level blocks under a readable header | §3.3 | `lined.typed` |
+| definitions-kept | CommonMark §4.7, cmark-gfm footnotes | keep the text of every definition | §3.4 | `definitions.footnote-unused` |
+| footnote-binding | cmark-gfm footnotes | the definition that starts first binds | §3.4 | `definitions.footnote-nested-duplicate` |
+| footnote-blank-line | cmark-gfm footnotes | a line of spaces is blank, as in CommonMark | §3.4 | `definitions.footnote-space-line` |
 
 ### 1.4 Examples
 
@@ -1127,3 +1131,277 @@ Body.
 3. A blank line and the children follow, if there are any.
 4. The closer `___` follows directly after the last child.
 5. The `containerType` of a lined container starts with a letter.
+
+### 3.4 Definitions
+
+**Baseline.** A link reference definition reads as in CommonMark §4.7. A footnote definition reads as cmark-gfm reads
+it: it starts at `[^`, a label of characters other than spaces, tabs, line endings and `]`, and `]:`
+(`scanners.re:362`); it continues on a line indented 4 spaces or on an empty line (`blocks.c:929`). Both kinds leave
+the baseline's tree. cmark-gfm moves each footnote definition that a reference uses to the end of the document and
+drops the others (`blocks.c:465`).
+
+**Definition.** A `definition` and a `footnoteDefinition` stay in the tree, in their place. A footnote definition may
+stand wherever a block may stand. The **key** of a definition is its label, normalised as CommonMark §4.7 normalises
+a link label. A definition **binds** when no definition of the same kind and key starts before it.
+
+**Reading.** When a line continues the open blocks:
+
+1. A line of only spaces or tabs continues an open footnote definition, as an empty line does.
+
+After inlines are read:
+
+2. For each definition that does not bind, warn `definition/duplicate` or `footnote/duplicate`.
+3. For each binding definition that no reference uses, warn `definition/unused` or `footnote/unused`.
+
+A reference uses the binding definition of its key (CommonMark §6.3; footnote references: §4).
+
+```markanto-example
+definitions.footnote-paragraph
+Text[^1].
+
+[^1]: Note.
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  footnoteDefinition label="1"
+    paragraph
+      text "Note."
+.
+canonical
+```
+
+```markanto-example
+definitions.footnote-blocks
+Text[^1].
+
+[^1]: One.
+
+    - Two
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  footnoteDefinition label="1"
+    paragraph
+      text "One."
+    list ordered=false tight=true
+      listItem
+        paragraph
+          text "Two"
+.
+canonical
+```
+
+```markanto-example
+definitions.footnote-empty
+Text[^1].
+
+[^1]:
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  footnoteDefinition label="1"
+.
+canonical
+```
+
+```markanto-example
+definitions.footnote-blank-first
+Text[^1].
+
+[^1]:
+
+    Note.
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  footnoteDefinition label="1"
+    paragraph
+      text "Note."
+.
+written:
+Text[^1].
+
+[^1]: Note.
+```
+
+```markanto-example
+definitions.footnote-in-quote
+Text[^1].
+
+> [^1]: Note.
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  blockQuote
+    footnoteDefinition label="1"
+      paragraph
+        text "Note."
+.
+canonical
+```
+
+```markanto-example
+definitions.footnote-space-line
+Text[^1].
+
+[^1]: One.
+⟨20 20 0A⟩
+    Two.
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  footnoteDefinition label="1"
+    paragraph
+      text "One."
+    paragraph
+      text "Two."
+.
+written:
+Text[^1].
+
+[^1]: One.
+
+    Two.
+```
+
+```markanto-example
+definitions.footnote-key
+Text[^A].
+
+[^a]: Note.
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="A"
+    text "."
+  footnoteDefinition label="a"
+    paragraph
+      text "Note."
+.
+canonical
+```
+
+```markanto-example
+definitions.footnote-unused
+Text.
+
+[^1]: Note.
+.
+document
+  paragraph
+    text "Text."
+  footnoteDefinition label="1"
+    paragraph
+      text "Note."
+.
+warning footnote/unused
+canonical
+```
+
+```markanto-example
+definitions.footnote-duplicate
+Text[^1].
+
+[^1]: First.
+
+[^1]: Second.
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  footnoteDefinition label="1"
+    paragraph
+      text "First."
+  footnoteDefinition label="1"
+    paragraph
+      text "Second."
+.
+warning footnote/duplicate
+canonical
+```
+
+```markanto-example
+definitions.footnote-nested-duplicate
+Text[^1].
+
+[^1]: Outer.
+
+    [^1]: Inner.
+.
+document
+  paragraph
+    text "Text"
+    footnoteReference label="1"
+    text "."
+  footnoteDefinition label="1"
+    paragraph
+      text "Outer."
+    footnoteDefinition label="1"
+      paragraph
+        text "Inner."
+.
+warning footnote/duplicate
+canonical
+```
+
+```markanto-example
+definitions.link-unused
+[a]: /u
+.
+document
+  definition label="a" url="/u"
+.
+warning definition/unused
+canonical
+```
+
+```markanto-example
+definitions.link-duplicate
+[a]
+
+[a]: /1
+[a]: /2
+.
+document
+  paragraph
+    link url="/1" reference={"kind":"shortcut","label":"a"}
+      text "a"
+  definition label="a" url="/1"
+  definition label="a" url="/2"
+.
+warning definition/duplicate
+written:
+[a]
+
+[a]: /1
+
+[a]: /2
+```
+
+**Canonical form.**
+
+1. A footnote definition is `[^`, its label as stored, and `]:`.
+2. Its children follow after 1 space, from the same line on.
+3. Every further line of the children is indented 4 spaces, and a blank line separates two children.
+4. A link reference definition is written as chapter 6 says.
