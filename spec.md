@@ -45,6 +45,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | footnote-binding | cmark-gfm footnotes | the definition that starts first binds | §3.4 | `definitions.footnote-nested-duplicate` |
 | footnote-blank-line | cmark-gfm footnotes | a line of spaces is blank, as in CommonMark | §3.4 | `definitions.footnote-space-line` |
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
+| attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
 
 ### 1.4 Examples
 
@@ -131,7 +132,8 @@ An **ID-line block** is a block that holds one block-ID line. It never stays in 
 | heading without text | block-ID line directly after it | — | `block-id.heading-empty` |
 | image block, resource block | line-end ID (§5) | block-ID line directly after it | — |
 | fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | — |
-| thematic break, table, list, block quote, definition list, code block, math block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
+| thematic break, table, list, definition list, code block, math block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
+| block quote | block-ID line directly after it | line-end ID on the last line of its credit paragraph (§3.6) | `attribution.credit-id` |
 | definition item | line-end ID on the last line of its term (§3.5) | block-ID line directly after its term | `definition-list.item-id` |
 
 An HTML block and a link reference definition carry no `id`. A list item, a definition details, a table row and a table
@@ -1709,3 +1711,221 @@ written:
 5. Every further line of the details is indented 2 spaces.
 6. In a loose item, a blank line separates two blocks of one details.
 7. An empty definition details is `:` alone.
+
+### 3.6 Attribution
+
+**Baseline.** A paragraph that starts with `--` is paragraph text, also in a block quote (CommonMark §5.1).
+
+**Definition.** An **attribution** names the source of a block quote. It is the field `attribution` of a
+`blockQuote`: the inlines of a paragraph. A **credit paragraph** is a paragraph whose first line starts, after its
+indentation, with `--` followed by a space or a tab.
+
+**Reading.** In postprocessing, after block-ID lines are bound (§3.1), for each block quote:
+
+1. Let P be its last child.
+2. If P is not a credit paragraph, stop.
+3. If P is the first child of the block quote, stop.
+4. If P has an `id` and the block quote has an `id`, warn `block-id/duplicate`, and stop.
+5. If P has an `id`, move it to the block quote.
+6. Remove `--` and the spaces or tabs after it from the start of the first inline of P.
+7. Set the block quote's `attribution` to the inlines of P.
+8. Remove P.
+
+A credit paragraph that stays a paragraph warns nothing.
+
+```markanto-example
+attribution.credit
+> The beginning of all progress is discontent.
+>
+> -- Thomas Edison
+.
+document
+  blockQuote
+    attribution:
+      text "Thomas Edison"
+    paragraph
+      text "The beginning of all progress is discontent."
+.
+canonical
+```
+
+```markanto-example
+attribution.lines
+> Quote.
+>
+> -- Thomas Edison,
+> in a letter
+.
+document
+  blockQuote
+    attribution:
+      text "Thomas Edison,"
+      softBreak
+      text "in a letter"
+    paragraph
+      text "Quote."
+.
+canonical
+```
+
+```markanto-example
+attribution.nested
+> > Inner.
+> >
+> > -- A
+>
+> -- B
+.
+document
+  blockQuote
+    attribution:
+      text "B"
+    blockQuote
+      attribution:
+        text "A"
+      paragraph
+        text "Inner."
+.
+canonical
+```
+
+```markanto-example
+attribution.id
+> Quote.
+>
+> -- Thomas Edison
+{#q}
+.
+document
+  blockQuote id="q"
+    attribution:
+      text "Thomas Edison"
+    paragraph
+      text "Quote."
+.
+canonical
+```
+
+```markanto-example
+attribution.appended
+> Quote.
+> -- Thomas Edison
+.
+document
+  blockQuote
+    paragraph
+      text "Quote."
+      softBreak
+      text "-- Thomas Edison"
+.
+canonical
+```
+
+```markanto-example
+attribution.unprefixed
+> Quote.
+-- Thomas Edison
+.
+document
+  blockQuote
+    paragraph
+      text "Quote."
+      softBreak
+      text "-- Thomas Edison"
+.
+written:
+> Quote.
+> -- Thomas Edison
+```
+
+```markanto-example
+attribution.only
+> -- Thomas Edison
+.
+document
+  blockQuote
+    paragraph
+      text "-- Thomas Edison"
+.
+canonical
+```
+
+```markanto-example
+attribution.not-last
+> Quote.
+>
+> -- Thomas Edison
+>
+> More.
+.
+document
+  blockQuote
+    paragraph
+      text "Quote."
+    paragraph
+      text "-- Thomas Edison"
+    paragraph
+      text "More."
+.
+canonical
+```
+
+```markanto-example
+attribution.escaped
+> Quote.
+>
+> \-- Thomas Edison
+.
+document
+  blockQuote
+    paragraph
+      text "Quote."
+    paragraph
+      text "-- Thomas Edison"
+.
+canonical
+```
+
+```markanto-example
+attribution.credit-id
+> Quote.
+>
+> -- Thomas Edison {#q}
+.
+document
+  blockQuote id="q"
+    attribution:
+      text "Thomas Edison"
+    paragraph
+      text "Quote."
+.
+written:
+> Quote.
+>
+> -- Thomas Edison
+{#q}
+```
+
+```markanto-example
+attribution.credit-id-duplicate
+> Quote.
+>
+> -- Thomas Edison {#a}
+{#b}
+.
+document
+  blockQuote id="b"
+    paragraph
+      text "Quote."
+    paragraph id="a"
+      text "-- Thomas Edison"
+.
+warning block-id/duplicate
+canonical
+```
+
+**Canonical form.**
+
+1. A block quote with an `attribution` writes it after its last child, separated by a line `>`.
+2. The attribution's first line is `> -- ` and its inlines; each further line starts with `> `.
+3. A paragraph that is not an attribution but would read as one writes its leading `--` as `\--`.
