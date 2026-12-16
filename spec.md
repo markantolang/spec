@@ -51,6 +51,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | insertion | CommonMark §6.9 | mark added wording | §4.2 | `insertion.basic` |
 | superscript | CommonMark §6.9 | raise an exponent in plain text | §4.3 | `superscript.basic` |
 | subscript | GFM §6.5 | lower an index in plain text, as Pandoc and comrak write it | §4.3 | `subscript.basic` |
+| inline-math | CommonMark §6.9 | a formula inside a sentence | §4.4 | `inline-math.dollars` |
 
 ### 1.4 Examples
 
@@ -2475,3 +2476,132 @@ canonical
 
 **Canonical form.** A superscript writes as `^`, its `value` and `^`. A subscript writes as `~`, its `value` and
 `~`. In the `value`, each space, `\` and character of the marker writes with a backslash before it.
+
+### 4.4 Inline math
+
+**Baseline.** `$` is an ordinary character (CommonMark §6.9). A code span reads as CommonMark §6.1 says.
+
+**Definition.** An **inline formula** is an `inlineMath`. It holds the formula as literal text in the field `value`.
+It has two spellings. The **dollar form** is `$`, the formula and `$`. The **code form** is a code span with a `$`
+directly before and after it.
+
+**Reading.** When the inline reader meets a run of `$`:
+
+1. If the run is longer than 1 character, add it as text and stop.
+2. If a backtick follows the `$`, go to step 9.
+3. If a space, tab or line ending follows the `$`, or nothing does, add the `$` as text and stop.
+4. Scan the characters after the `$`. A backslash and the character after it are skipped together, unless that
+   character is a line ending.
+5. Stop the scan at the first line ending, backtick or `$`.
+6. If the scan stopped at a line ending, a backtick or the end of the inline content, add the opening `$` as text
+   and stop.
+7. If a space or tab stands before the closing `$`, or an ASCII digit follows it, add the opening `$` as text and
+   stop.
+8. Add an inline formula. Its `value` is the characters between the two `$`, unchanged. Continue after the closing
+   `$`, and stop.
+9. Read a code span at the backtick (CommonMark §6.1). If none starts there, or no `$` follows it directly, add the
+   `$` as text and stop.
+10. Add an inline formula. Its `value` is the content of the code span. Continue after the `$` that follows it.
+
+A `$` that stays text warns nothing.
+
+```markanto-example
+inline-math.dollars
+a $x^2$ b
+.
+document
+  paragraph
+    text "a "
+    inlineMath "x^2"
+    text " b"
+.
+canonical
+```
+
+```markanto-example
+inline-math.code
+$`x^2`$
+.
+document
+  paragraph
+    inlineMath "x^2"
+.
+written:
+$x^2$
+```
+
+```markanto-example
+inline-math.prices
+It costs $5 or $10.
+.
+document
+  paragraph
+    text "It costs $5 or $10."
+.
+canonical
+```
+
+```markanto-example
+inline-math.one-line
+$a +
+b$
+.
+document
+  paragraph
+    text "$a +"
+    softBreak
+    text "b$"
+.
+canonical
+```
+
+```markanto-example
+inline-math.code-span
+echo $HOME, then `$PATH`
+.
+document
+  paragraph
+    text "echo $HOME, then "
+    codeSpan "$PATH"
+.
+canonical
+```
+
+```markanto-example
+inline-math.escaped-dollar
+$a\$b$
+.
+document
+  paragraph
+    inlineMath "a\\$b"
+.
+canonical
+```
+
+```markanto-example
+inline-math.double-dollar
+$$x$$
+.
+document
+  paragraph
+    text "$$x$$"
+.
+canonical
+```
+
+```markanto-example
+inline-math.digit-after
+$x$2 and $`x`$2
+.
+document
+  paragraph
+    text "$x$2 and "
+    inlineMath "x"
+    text "2"
+.
+canonical
+```
+
+**Canonical form.** An inline formula writes in the dollar form where reading that form at its place gives the same
+formula. Elsewhere it writes in the code form. A `$` in text writes without a backslash where it cannot begin an
+inline formula.
