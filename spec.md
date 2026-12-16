@@ -47,6 +47,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
 | math-block | CommonMark §4.5 | a formula as its own node | §3.7 | `math.block` |
+| single-tilde | GFM §6.5 | a lone tilde never strikes text by accident | §4.1 | `strikethrough.single` |
 
 ### 1.4 Examples
 
@@ -2203,3 +2204,69 @@ canonical
 
 **Canonical form.** A math block writes as a fenced code block (chapter 6) whose info string is `math`, followed by
 1 space and its `info` if it has one.
+
+## 4. Inlines
+
+### 4.1 Strikethrough
+
+**Baseline.** GFM §6.5 reads text between a matching pair of 1 or 2 tildes as strikethrough. cmark-gfm makes a run
+of 1 or 2 `~` a delimiter run when it is left- or right-flanking (`strikethrough.c:30`). An opener matches only a
+closer of its own length (`strikethrough.c:49`).
+
+**Definition.** A **strikethrough** is a `strikethrough`. Its children are inlines.
+
+**Reading.** When the inline reader meets a run of `~`:
+
+1. If the run is not 2 characters long, add it as text and stop.
+2. Read the run as the baseline does.
+
+A run of 1 `~` warns nothing.
+
+```markanto-example
+strikethrough.double
+~~a~~
+.
+document
+  paragraph
+    strikethrough
+      text "a"
+.
+canonical
+```
+
+```markanto-example
+strikethrough.single
+~a~
+.
+document
+  paragraph
+    text "~a~"
+.
+canonical
+```
+
+```markanto-example
+strikethrough.single-inside
+~~a ~b~ c~~
+.
+document
+  paragraph
+    strikethrough
+      text "a ~b~ c"
+.
+canonical
+```
+
+**Canonical form.** A strikethrough writes as `~~`, its children and `~~`. A `~` in text writes without a backslash
+where it cannot read as part of a delimiter run of 2.
+
+```markanto-example
+strikethrough.text-tildes
+Tag 4~5 und 7~8, ~/dev
+.
+document
+  paragraph
+    text "Tag 4~5 und 7~8, ~/dev"
+.
+canonical
+```
