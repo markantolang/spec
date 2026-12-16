@@ -52,6 +52,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | superscript | CommonMark §6.9 | raise an exponent in plain text | §4.3 | `superscript.basic` |
 | subscript | GFM §6.5 | lower an index in plain text, as Pandoc and comrak write it | §4.3 | `subscript.basic` |
 | inline-math | CommonMark §6.9 | a formula inside a sentence | §4.4 | `inline-math.dollars` |
+| cjk-flanking | CommonMark §6.2, GFM §6.5 | emphasis beside CJK punctuation without spaces | §4.5 | `cjk.korean-strong` |
 
 ### 1.4 Examples
 
@@ -270,6 +271,23 @@ source-text.only-blank-lines
 document
 .
 written:
+```
+
+### 2.4 Character data
+
+Every character property this specification uses comes from Unicode 18.0.0: the general categories behind
+CommonMark's Unicode whitespace and punctuation characters (CommonMark §2.1), case folding (CommonMark §4.7), and the
+East Asian Width, Script and emoji data of §4.5.
+
+```markanto-example
+source-text.unicode-version
+a*⹠b*
+.
+document
+  paragraph
+    text "a*⹠b*"
+.
+canonical
 ```
 
 ## 3. Blocks
@@ -2223,7 +2241,7 @@ closer of its own length (`strikethrough.c:49`).
 
 1. If the run is 1 character long, read it as a subscript marker (§4.3) and stop.
 2. If the run is not 2 characters long, add it as text and stop.
-3. Read the run as the baseline does.
+3. Read the run as the baseline does, with flanking as §4.5 defines it.
 
 ```markanto-example
 strikethrough.double
@@ -2275,7 +2293,7 @@ canonical
 
 1. If the run is not 2 characters long, add it as text and stop.
 2. Otherwise read the run as a delimiter run of `*`: it can open when it is left-flanking and close when it is
-   right-flanking (CommonMark §6.2).
+   right-flanking, as CommonMark §6.2 defines these terms. The flanking of §4.5 does not apply.
 
 In process emphasis (CommonMark §6.3), a `==` or `++` closer matches the nearest opener of its character, as a `**`
 closer does. The inlines between them become the children of a `mark` or an `insert`.
@@ -2605,3 +2623,116 @@ canonical
 **Canonical form.** An inline formula writes in the dollar form where reading that form at its place gives the same
 formula. Elsewhere it writes in the code form. A `$` in text writes without a backslash where it cannot begin an
 inline formula.
+
+### 4.5 CJK-friendly flanking
+
+**Baseline.** CommonMark §6.2 defines left- and right-flanking delimiter runs. GFM §6.5 uses them for `~~`. A
+delimiter run between punctuation and a CJK character often cannot open or close, so `**인덱스(Index)**입니다` stays
+text.
+
+**Definition.** These terms follow the CommonMark CJK-friendly Amendments
+([tats-u/markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly/blob/main/specification.md)).
+
+1. A **CJK character** is a character whose East Asian Width is W, F or H and that is not an emoji presentation
+   character (`Emoji_Presentation`), or a character whose Script is Hangul.
+2. A **text variation selector** is a character in U+FE00–U+FE0E.
+3. An **ideographic variation selector** is a character in U+E0100–U+E01EF.
+4. A **CJK sequence** is a CJK character, alone or followed by a text variation selector.
+5. A **punctuation sequence** is a Unicode punctuation character (CommonMark §2.1), alone or followed by a text
+   variation selector.
+6. A **CJK punctuation character** is a Unicode punctuation character that is a CJK character. Every other Unicode
+   punctuation character is a **non-CJK punctuation character**.
+7. A **CJK ambiguous punctuation sequence** is U+2018, U+2019, U+201C or U+201D followed by U+FE01.
+8. A **non-CJK punctuation sequence** is a non-CJK punctuation character, alone or followed by a text variation
+   selector, that is not a CJK ambiguous punctuation sequence.
+
+For a delimiter run of `*`, `_` or `~~`, these definitions replace CommonMark's. The start and the end of a line
+count as Unicode whitespace.
+
+1. A run is **left-flanking** when it is not followed by Unicode whitespace, and either it is not followed by a
+   non-CJK punctuation character, or it is preceded by Unicode whitespace, a punctuation sequence, a CJK sequence or
+   an ideographic variation selector.
+2. A run is **right-flanking** when it is not preceded by Unicode whitespace, and either it is not preceded by a
+   non-CJK punctuation sequence, or it is followed by Unicode whitespace, a non-CJK punctuation character or a CJK
+   character.
+3. In CommonMark §6.2 rules 2 and 6, a `_` run preceded by a punctuation sequence can open, where CommonMark says a
+   punctuation character.
+
+Each "preceded by" names characters that end directly before the run.
+
+```markanto-example
+cjk.korean-strong
+**인덱스(Index)**입니다
+.
+document
+  paragraph
+    strong
+      text "인덱스(Index)"
+    text "입니다"
+.
+canonical
+```
+
+```markanto-example
+cjk.chinese-strong
+**左右的右，应该怎么定义？**大家
+.
+document
+  paragraph
+    strong
+      text "左右的右，应该怎么定义？"
+    text "大家"
+.
+canonical
+```
+
+```markanto-example
+cjk.strikethrough
+~~「旧」~~です
+.
+document
+  paragraph
+    strikethrough
+      text "「旧」"
+    text "です"
+.
+canonical
+```
+
+```markanto-example
+cjk.variation-selector
+⟨E6 AD A3 E9 AB 94 E5 AD 97 E3 80 82 EF B8 81 5F 54 2E 5F 0A⟩
+.
+document
+  paragraph
+    text "正體字。︁"
+    emphasis
+      text "T."
+.
+canonical
+```
+
+```markanto-example
+cjk.not-cjk
+a**(b)**c
+.
+document
+  paragraph
+    text "a**(b)**c"
+.
+canonical
+```
+
+```markanto-example
+cjk.insertion-unchanged
+C++，本文 C++ Fiber
+.
+document
+  paragraph
+    text "C++，本文 C++ Fiber"
+.
+canonical
+```
+
+**Note.** A line ending between two CJK characters reads as a `softBreak`, as in the baseline. CSS Text Level 3
+leaves to the user agent whether such a break shows as a space.
