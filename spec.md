@@ -18,9 +18,9 @@ A construct this specification does not name reads as in the baseline. "CommonMa
 
 ### 1.2 Reading, writing and warnings
 
-1. Every input of well-formed UTF-8 reads as a tree. Chapter 7 defines the tree.
-2. A **warning** reports a faulty part of one of Markanto's own constructs, or a definition that a baseline reader
-   drops (§3.4). It has a code and a source range.
+1. Every source reads as a tree. Chapter 7 defines the tree.
+2. A **warning** reports an ill-formed byte sequence of the source (§2.1), a faulty part of one of Markanto's own
+   constructs, or a definition that a baseline reader drops (§3.4). It has a code and a source range.
 3. A warning on an own construct comes with a fallback of one of two kinds:
    1. **Fallback A:** the construct is not recognised, and its text reads as in the baseline.
    2. **Fallback B:** the construct is recognised and one of its parts is faulty. That part stays text where it
@@ -61,14 +61,14 @@ The lines between the fences read in this order:
 2. Zero or more **source lines**, then a line holding only `.`.
 3. One or more **tree lines**, then a line holding only `.`.
 4. Zero or more **warning lines**.
-5. One **outcome line**: `canonical`, or `written:` followed by one or more **written lines**.
+5. One **outcome line**: `canonical`, or `written:` followed by zero or more **written lines**.
 
 A block that breaks this order, is not closed or repeats an id is a fault of the specification.
 
 **Source and written lines.** An ordinary line contributes its UTF-8 bytes and one U+000A (line feed). Each `→` in
 it stands for U+0009 (tab). A line that starts with `⟨` has the form `⟨HH HH …⟩`: one or more bytes, each two
 uppercase hexadecimal digits, separated by single spaces. It contributes exactly those bytes and no line feed. The
-source is the concatenation of its lines' bytes. Zero source lines state the empty source. A line holding only `.`
+source is the concatenation of its lines' bytes. Zero source lines state the empty source, and zero written lines the empty text. A line holding only `.`
 in a source or written text is written `⟨2E 0A⟩`.
 
 **Tree lines.** Each line holds one node, or one field that holds nodes. The first line is `document`. A line is
@@ -105,6 +105,166 @@ document
     text "."
 .
 canonical
+```
+
+## 2. Source text
+
+**Baseline.** CommonMark §2.1 reads a text as characters and leaves its encoding open. It defines a line ending as
+U+000A (line feed), U+000D (carriage return) or both in that order. Tabs and U+0000 read as CommonMark §2.2 and §2.3
+say.
+
+### 2.1 Decoding
+
+A source is a sequence of bytes. A reader decodes it to its **text**, a sequence of Unicode scalar values:
+
+1. If the source starts with the bytes `EF BB BF`, remove them.
+2. Decode the rest as UTF-8, as the UTF-8 decoder of the WHATWG Encoding Standard does: it replaces each maximal
+   subpart of an ill-formed sequence by U+FFFD (replacement character).
+3. For each run of adjacent U+FFFD that step 2 inserted, warn `encoding/ill-formed`.
+
+Every other section reads the text. A U+FEFF that step 1 leaves is an ordinary character.
+
+A reader that takes its source as UTF-16 code units applies the same steps to them. Step 1 removes a leading U+FEFF.
+Step 2 replaces each unpaired surrogate by U+FFFD.
+
+```markanto-example
+source-text.bom
+⟨EF BB BF⟩
+# A
+.
+document
+  heading level=1
+    text "A"
+.
+written:
+# A
+```
+
+```markanto-example
+source-text.bom-second
+⟨EF BB BF EF BB BF⟩
+# A
+.
+document
+  paragraph
+    text "﻿# A"
+.
+written:
+&#xFEFF;# A
+```
+
+```markanto-example
+source-text.ill-formed
+⟨61 FF 62 0A⟩
+.
+document
+  paragraph
+    text "a�b"
+.
+warning encoding/ill-formed
+written:
+⟨61 EF BF BD 62 0A⟩
+```
+
+```markanto-example
+source-text.ill-formed-run
+⟨61 ED A0 80 62 0A⟩
+.
+document
+  paragraph
+    text "a���b"
+.
+warning encoding/ill-formed
+written:
+⟨61 EF BF BD EF BF BD EF BF BD 62 0A⟩
+```
+
+### 2.2 Positions
+
+A **position** in the text is a line and a column. Its line is 1 plus the number of line endings before it. Its
+column is 1 plus the number of characters between the start of its line and it. A source range is given in
+positions.
+
+### 2.3 Canonical text
+
+1. A writer encodes the canonical writing as UTF-8, without the bytes `EF BB BF` at the start.
+2. Each line ending of the canonical writing is U+000A.
+3. The canonical writing of a document without children is the empty text.
+4. Every other canonical writing ends with a line ending, and the line it ends is not blank.
+5. A U+FEFF at the start of the canonical writing writes as `&#xFEFF;`.
+
+```markanto-example
+source-text.crlf
+⟨61 0D 0A 62 0D 0A⟩
+.
+document
+  paragraph
+    text "a"
+    softBreak
+    text "b"
+.
+written:
+a
+b
+```
+
+```markanto-example
+source-text.cr
+⟨61 0D 62 0D⟩
+.
+document
+  paragraph
+    text "a"
+    softBreak
+    text "b"
+.
+written:
+a
+b
+```
+
+```markanto-example
+source-text.no-line-ending
+⟨61⟩
+.
+document
+  paragraph
+    text "a"
+.
+written:
+a
+```
+
+```markanto-example
+source-text.blank-lines-at-end
+a
+
+
+.
+document
+  paragraph
+    text "a"
+.
+written:
+a
+```
+
+```markanto-example
+source-text.empty
+.
+document
+.
+canonical
+```
+
+```markanto-example
+source-text.only-blank-lines
+
+
+.
+document
+.
+written:
 ```
 
 ## 3. Blocks
