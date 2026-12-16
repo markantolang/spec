@@ -53,6 +53,8 @@ Each row is an index entry. Its procedure decides; the row does not.
 | subscript | GFM §6.5 | lower an index in plain text, as Pandoc and comrak write it | §4.3 | `subscript.basic` |
 | inline-math | CommonMark §6.9 | a formula inside a sentence | §4.4 | `inline-math.dollars` |
 | cjk-flanking | CommonMark §6.2, GFM §6.5 | emphasis beside CJK punctuation without spaces | §4.5 | `cjk.korean-strong` |
+| image-block | CommonMark §4.8, §6.4 | an image as a block of its own, with an `id` | §5.1 | `image-block.alone` |
+| caption | CommonMark §4.8, §6.4 | keep a description with its image | §5.1 | `image-block.caption` |
 
 ### 1.4 Examples
 
@@ -314,7 +316,7 @@ An **ID-line block** is a block that holds one block-ID line. It never stays in 
 | --- | --- | --- | --- |
 | heading with text, paragraph | line-end ID on its last line | block-ID line directly after it | `block-id.heading` |
 | heading without text | block-ID line directly after it | — | `block-id.heading-empty` |
-| image block, resource block | line-end ID (§5) | block-ID line directly after it | — |
+| image block, resource block | line-end ID (§5) | block-ID line directly after it | `image-block.id` |
 | fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | — |
 | thematic break, table, list, definition list, code block, math block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
 | block quote | block-ID line directly after it | line-end ID on the last line of its credit paragraph (§3.6) | `attribution.credit-id` |
@@ -2736,3 +2738,146 @@ canonical
 
 **Note.** A line ending between two CJK characters reads as a `softBreak`, as in the baseline. CSS Text Level 3
 leaves to the user agent whether such a break shows as a space.
+
+## 5. Resources
+
+### 5.1 Image blocks and captions
+
+**Baseline.** An image alone in a paragraph is an `image` inside a `paragraph` (CommonMark §6.4). An emphasis on the
+next line joins the same paragraph, after a soft or hard line break (CommonMark §6.7, §6.8).
+
+**Reading.** In postprocessing, before the ID-line blocks of §3.1 are visited, visit each paragraph:
+
+1. If the paragraph holds exactly one node and it is an `image`, the image has no caption.
+2. Otherwise, if the paragraph holds exactly three nodes, an `image`, a `softBreak` or `hardBreak`, and an
+   `emphasis`, the emphasis's children are the caption.
+3. Otherwise the paragraph stays.
+4. Replace the paragraph by an `imageBlock`. It takes the image's `url`, `title`, `reference` and `alt`, the
+   caption, and the paragraph's `id`.
+
+A linked image alone in a paragraph is a `link` holding an `image`, so it stays a paragraph. No step warns.
+
+```markanto-example
+image-block.alone
+![Cat](cat.jpg)
+.
+document
+  imageBlock url="cat.jpg"
+    alt:
+      text "Cat"
+.
+canonical
+```
+
+```markanto-example
+image-block.caption
+![Cat](cat.jpg)\
+*Our cat in the garden*
+.
+document
+  imageBlock url="cat.jpg"
+    alt:
+      text "Cat"
+    caption:
+      text "Our cat in the garden"
+.
+canonical
+```
+
+```markanto-example
+image-block.caption-soft-break
+![Cat](cat.jpg)
+*Our cat in the garden*
+.
+document
+  imageBlock url="cat.jpg"
+    alt:
+      text "Cat"
+    caption:
+      text "Our cat in the garden"
+.
+written:
+![Cat](cat.jpg)\
+*Our cat in the garden*
+```
+
+```markanto-example
+image-block.id
+![Cat](cat.jpg) {#cat}
+.
+document
+  imageBlock url="cat.jpg" id="cat"
+    alt:
+      text "Cat"
+.
+canonical
+```
+
+```markanto-example
+image-block.not-caption
+![Cat](cat.jpg "Mia")\
+*Our cat, **Mia***. {#mia}
+.
+document
+  paragraph id="mia"
+    image url="cat.jpg" title="Mia"
+      alt:
+        text "Cat"
+    hardBreak
+    emphasis
+      text "Our cat, "
+      strong
+        text "Mia"
+    text "."
+.
+canonical
+```
+
+```markanto-example
+image-block.caption-id
+![Cat](cat.jpg "Mia")\
+*Our cat, **Mia*** {#mia}
+.
+document
+  imageBlock url="cat.jpg" title="Mia" id="mia"
+    alt:
+      text "Cat"
+    caption:
+      text "Our cat, "
+      strong
+        text "Mia"
+.
+canonical
+```
+
+```markanto-example
+image-block.linked
+[![Cat](cat.jpg)](cat-large.jpg)
+.
+document
+  paragraph
+    link url="cat-large.jpg"
+      image url="cat.jpg"
+        alt:
+          text "Cat"
+.
+canonical
+```
+
+```markanto-example
+image-block.in-sentence
+See ![Cat](cat.jpg) here.
+.
+document
+  paragraph
+    text "See "
+    image url="cat.jpg"
+      alt:
+        text "Cat"
+    text " here."
+.
+canonical
+```
+
+**Canonical form.** An `imageBlock` writes its image. With a caption, a `\`, a line ending and the caption as an
+emphasis follow.
