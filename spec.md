@@ -11,23 +11,26 @@ Markanto is CommonMark 0.31.2 with the GFM extensions and the exceptions of §1.
 The **baseline** is that combination without the exceptions:
 
 1. CommonMark 0.31.2 decides the shared core.
-2. The GFM specification decides tables, task list items, strikethrough and extended autolinks.
-3. Footnotes read as cmark-gfm 0.29.0.gfm.14 reads them with its footnote option.
-4. Every character property comes from Unicode 18.0.0 (§2.4).
+2. Tables, task list items, strikethrough, extended autolinks and footnotes read as the reference reader reads them,
+   except where the table below names a difference.
+3. Every character property comes from Unicode 18.0.0 (§2.4).
 
 A construct this specification does not name reads as in the baseline. "CommonMark §4.2" names a section of
 [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/); "GFM §6.5" names a section of the
 [GFM specification](https://github.github.com/gfm/), version 0.29-gfm.
 
 The **reference reader** is cmark-gfm 0.29.0.gfm.14 with the extensions `table`, `tasklist`, `strikethrough` and
-`autolink` and its footnote option. It reads the baseline except in these cases:
+`autolink` and its footnote option. It reads the baseline, except in the cases of this table. The table does not list
+the reader's implementation limits, such as the longest backtick run it matches.
 
 | Case | Baseline | Reference reader | Example |
 | --- | --- | --- | --- |
-| a numeric character reference of more than 7 decimal or 6 hexadecimal digits | text (CommonMark §2.5) | U+FFFD | CommonMark example 28 |
-| a delimiter run beside a character of general category S | punctuation (CommonMark §2.1) | not punctuation | CommonMark example 354 |
+| a numeric character reference of 8 decimal or 7 to 8 hexadecimal digits | text (CommonMark §2.5) | the decoded character | CommonMark example 28 |
+| a delimiter run beside a non-ASCII character of general category S | punctuation (CommonMark §2.1) | not punctuation | CommonMark example 354 |
 | a character whose properties differ between Unicode 18.0.0 and the reader's data | Unicode 18.0.0 | the reader's data | `source-text.unicode-version` |
-| a task list item whose first line holds `[x]` or `[X]` later on | unchecked (GFM §5.3) | checked (`tasklist.c:92`) | `baseline.task-later-x` |
+| an info string whose source begins or ends with a character reference of a space or tab | that space or tab kept (CommonMark §4.5) | that space or tab removed | `writing.info-edge-space` |
+| a link whose text holds an angle autolink | no link holds a link (CommonMark §6.3) | the autolink nested in the link | `link.autolink-inside` |
+| an unchecked task list item whose first line holds `[x]` or `[X]` later on | unchecked | checked (`tasklist.c:92`) | `baseline.task-later-x` |
 
 ```markanto-example
 baseline.task-later-x
@@ -59,7 +62,8 @@ written:
    canonical form.
 6. A source is **canonical** when it equals the canonical writing of its tree.
 7. Normal mode reads a source as its tree. Strict mode reads the same tree and the same warnings.
-8. In strict mode, a source that is not canonical also warns `canonical/differs` (§7.3).
+8. In strict mode, a source that is not canonical also warns `canonical/differs` (§7.3). When the writer gives no
+   writing (§7.2), strict mode reports its `writing/differs` instead.
 
 ### 1.3 Exceptions
 
@@ -83,6 +87,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | subscript | GFM §6.5 | lower an index in plain text, as Pandoc and comrak write it | §4.3 | `subscript.basic` |
 | inline-math | CommonMark §6.9 | a formula inside a sentence | §4.4 | `inline-math.dollars` |
 | cjk-flanking | CommonMark §6.2, GFM §6.5 | emphasis beside CJK punctuation without spaces | §4.5 | `cjk.korean-strong` |
+| link-in-link | CommonMark §6.3 | a link keeps its target when its text holds a URL in angle brackets | §4.6 | `link.autolink-inside` |
 | image-block | CommonMark §4.8, §6.4 | an image as a block of its own, with an `id` | §5.1 | `image-block.alone` |
 | caption | CommonMark §4.8, §6.4 | keep a description with its image | §5.1 | `image-block.caption` |
 | metadata-span | CommonMark §6.6 | state the language or data of a passage | §5.2 | `metadata.span` |
@@ -154,13 +159,14 @@ before the next one starts.
 
 1. Form extended e-mail autolinks, as the `autolink` extension of cmark-gfm does after inline reading
    (`autolink.c:465`).
-2. Remove each empty `text`, and merge adjacent `text` nodes.
-3. Form metadata spans (§5.2).
-4. Turn code blocks into math blocks (§3.7).
-5. Form image blocks and resource blocks (§5.1, §5.3).
-6. Bind block-ID lines (§3.1).
-7. Take attributions from block quotes (§3.6).
-8. Warn about definitions (§3.4).
+2. Replace links inside links by their children (§4.6).
+3. Remove each empty `text`, and merge adjacent `text` nodes.
+4. Form metadata spans (§5.2).
+5. Turn code blocks into math blocks (§3.7).
+6. Form image blocks and resource blocks (§5.1, §5.3).
+7. Bind block-ID lines (§3.1).
+8. Take attributions from block quotes (§3.6).
+9. Warn about definitions (§3.4).
 
 ## 2. Source text
 
@@ -246,8 +252,8 @@ positions.
 2. Each line ending of the canonical writing is U+000A.
 3. The canonical writing of a document without children is the empty text.
 4. Every other canonical writing ends with a line ending.
-5. The line it ends is not blank, unless the document ends with an `htmlBlock` whose value ends with a blank line
-   (§6.1).
+5. The line it ends is not blank, unless the last block of the document, at any depth, is an `htmlBlock` whose value
+   ends with a blank line (§6.1).
 6. A U+FEFF at the start of the canonical writing writes as `&#xFEFF;`.
 
 ```markanto-example
@@ -1406,8 +1412,9 @@ In postprocessing (§1.5):
 3. For each binding definition that no reference uses, warn `definition/unused` or `footnote/unused`.
 
 A link reference uses the binding definition of its key (CommonMark §6.3). A **footnote reference** reads as cmark-gfm
-reads it (`inlines.c:1238`): `[^`, a label and `]`, where the label matches the key of a footnote definition. Its
-`label` is that label as written. It uses the binding footnote definition of its key.
+reads it (`inlines.c:1238`): a bracket text that forms no link, whose text after decoding starts with `^`. The rest
+of that text is its `label`. It is a footnote reference when its label matches the key of a footnote definition, and
+it uses the binding footnote definition of that key.
 
 ```markanto-example
 definitions.footnote-paragraph
@@ -2000,11 +2007,13 @@ indentation, with `--` followed by a space or a tab.
 3. If P is the first child of the block quote, stop.
 4. If P has an `id` and the block quote has an `id`, warn `block-id/duplicate`, and stop.
 5. If P has an `id`, move it to the block quote.
-6. Let n be the number of characters of `--` and the spaces or tabs after it, on the first source line of P.
-7. Remove the first n characters of the first inline of P, which is a `text`.
+6. Let n be the number of characters of `--` and the spaces or tabs after it on the first source line of P that the
+   first inline of P holds. That inline is a `text`.
+7. Remove the first n characters of that `text`.
 8. If that `text` is now empty, remove it.
-9. Set the block quote's `attribution` to the inlines of P.
-10. Remove P.
+9. If the first inline of P is now a `softBreak` or `hardBreak`, remove it.
+10. Set the block quote's `attribution` to the inlines of P.
+11. Remove P.
 
 A credit paragraph that steps 2 and 3 leave a paragraph warns nothing.
 
@@ -2201,6 +2210,26 @@ written:
 ```
 
 ```markanto-example
+attribution.marker-break
+> Quote.
+>
+⟨3E 20 2D 2D 20 20 0A⟩
+> A
+.
+document
+  blockQuote
+    attribution:
+      text "A"
+    paragraph
+      text "Quote."
+.
+written:
+> Quote.
+>
+> -- A
+```
+
+```markanto-example
 attribution.credit-id-duplicate
 > Quote.
 >
@@ -2380,9 +2409,8 @@ document
 canonical
 ```
 
-**Canonical form.** A strikethrough writes as `~~`, its children and `~~`. A `~` in text is escaped where it could
-read as part of a delimiter run of 2 or as a subscript marker, and where it stands between two letters or digits,
-since GitHub reads such a single `~` as strikethrough (§6.3). Elsewhere it writes without a backslash.
+**Canonical form.** A strikethrough writes as `~~`, its children and `~~`. A `~` in text is escaped where §6.3 says,
+and nowhere else.
 
 ```markanto-example
 strikethrough.text-tildes
@@ -2862,6 +2890,30 @@ canonical
 
 **Note.** A line ending between two CJK characters reads as a `softBreak`, as in the baseline. CSS Text Level 3
 leaves to the user agent whether such a break shows as a space.
+
+### 4.6 Links in links
+
+**Baseline.** No link holds a link (CommonMark §6.3). The reference reader reads an angle autolink (CommonMark §6.5)
+inside a link's text as a link inside the link.
+
+**Reading.** In postprocessing (§1.5), for each `link` that another `link` holds at any depth:
+
+1. Replace it by its children.
+
+A link inside a link warns nothing.
+
+```markanto-example
+link.autolink-inside
+[<https://a>](u)
+.
+document
+  paragraph
+    link url="u"
+      text "https://a"
+.
+written:
+[https://a](u)
+```
 
 ## 5. Resources
 
@@ -3371,8 +3423,8 @@ at that place; otherwise the rule's other spelling is used.
    of level 1 or 2 whose written inlines take more than one line is written as its lines and a line `===` or `---`
    (CommonMark §4.3).
 4. **Thematic break.** `***`.
-5. **Code block.** A fence of backticks, 3 long or one longer than the longest backtick run in the content, then the
-   info string, the content and the fence again. If the info string holds a backtick, the fence is of tildes, by the
+5. **Code block.** A fence of backticks, 3 long or one longer than the longest backtick run in the content, then
+   directly the info string, the content and the fence again. If the info string holds a backtick, the fence is of tildes, by the
    same length rule for tildes. A code block read from indentation is written fenced. The info string writes `\` and
    `&` as a destination does (§6.2).
 6. **HTML block.** Its value unchanged.
@@ -3383,11 +3435,12 @@ at that place; otherwise the rule's other spelling is used.
    2. A list that directly follows a list of the same kind in the same parent uses `*` or `)` instead, and the next
       one again `-` or `.`.
    3. One space follows the marker, and every further line of the item is indented to the column after it.
-   4. An empty item is its marker alone.
-   5. Where the marker and the item's first line would read together as a thematic break, the marker stands alone on
-      its line, and the item's content starts on the next line.
-   6. A task item puts `[ ]` or `[x]` and a space after the marker's space. If its first child is not a paragraph, an
-      image block or a resource block, that is the whole line, and its children start on the next line.
+   4. An empty item that is not a task item is its marker alone.
+   5. A bullet list in which the marker and the first line of an item would read together as a thematic break uses
+      `+` for all its items.
+   6. A task item puts `[ ]` or `[x]` and a space after the marker's space. If it has no children, or its first child
+      is not a paragraph, an image block or a resource block, that is the whole line, ending with that space, and its
+      children start on the next line.
 9. **Table.** Each row is `| `, its cells separated by ` | `, and ` |`. In the written inlines of a cell, each `|` is
    written `\|`. The delimiter row writes `---`, `:--`, `--:` or `:-:` for no, left, right and centre alignment.
    Columns are not padded to a common width.
@@ -3520,7 +3573,7 @@ document
   codeBlock info="md" "```\nx\n```\n"
 .
 written:
-```` md
+````md
 ```
 x
 ```
@@ -3589,11 +3642,18 @@ document
     listItem
       thematicBreak
 .
-written:
-- x
+canonical
+```
 
-*
-  ***
+```markanto-example
+writing.task-empty
+⟨2D 20 5B 78 5D 20 0A⟩
+.
+document
+  list ordered=false tight=true
+    listItem checked=true
+.
+canonical
 ```
 
 ```markanto-example
@@ -3649,8 +3709,8 @@ canonical
 1. **Text.** Its characters, with the escapes of §6.3 and the character references of §6.4.
 2. **Breaks.** A soft break is a line ending; a hard break is `\` and a line ending.
 3. **Emphasis and strong.** `*` and `**` around the children, where it reads back; otherwise `_` and `__`, where it
-   reads back; otherwise as §6.4 rule 4 says. An outer construct chooses its delimiter before the constructs inside
-   it.
+   reads back; otherwise as §6.4 rule 5 says. An outer construct chooses its delimiter before the constructs inside
+   it, and a construct before the ones that follow it.
 4. **Code span.** The fewest backticks such that the content holds no run of that length, around the content. One
    space stands inside each side when the content begins or ends with a backtick, or begins and ends with a space and
    holds a character other than a space.
@@ -3665,7 +3725,7 @@ canonical
 7. **Destination.** Bare when it is not empty, does not begin with `<`, holds no space, tab or control character,
    and its parentheses are balanced; otherwise between `<` and `>`, with `<` and `>` escaped. In both forms, each
    `\` that the written text follows with an ASCII punctuation character is written `\\`, and each `&` that begins a
-   character reference is written `\&`.
+   character reference is written `&amp;`.
 8. **Title.** Between `"` and `"`, with `"` escaped, and with `\` and `&` written as in a destination.
 9. **HTML inline.** Its value unchanged.
 
@@ -3754,8 +3814,7 @@ document
     link url="aa"
       text "aa"
 .
-written:
-[x](a\&amp;b) [y](<\<a\>>) [aa](aa)
+canonical
 ```
 
 ```markanto-example
@@ -3778,7 +3837,8 @@ A character in text is escaped with a backslash where its neighbours in the writ
 belong to a construct, and nowhere else. "At a line start" means first on a line of a paragraph or of a heading
 written in setext, after the prefixes of its containers.
 
-A delimiter run **has a partner** when one of these holds in the written inline content of its block:
+A delimiter run **has a partner** when one of these holds in the inline content of its block, written without the
+escapes of this table:
 
 1. it can open, and a run of the same character that can close follows it;
 2. it can close, and a run of the same character that can open precedes it.
@@ -3800,7 +3860,7 @@ A delimiter run **has a partner** when one of these holds in the written inline 
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
 | `{` | where it begins an ID brace that §3.1 would read | `block-id.malformed-heading` |
-| `|` | the first `|` of a line that could be the delimiter row of a table whose header is the line before; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
+| `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading, a run at the end after a space | `writing.escapes` |
 | `>` | at a line start | — |
 | `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | — |
@@ -3859,10 +3919,31 @@ written:
 
 1. A space or tab at the start of a line of text, or at its end before a line ending, is written `&#x20;` or `&#x9;`.
 2. A U+FEFF at the start of the text is written `&#xFEFF;` (§2.3).
-3. A U+000A or U+000D in a `text`, a `title`, an `info` or a container `title` is written `&#xA;` or `&#xD;`.
-4. Where neither delimiter of §6.2 rule 3 reads back, the characters that keep its runs from opening or closing are
-   written as character references, in this order until it reads back: the first and the last character of the
-   children, then the characters directly before and after the construct.
+3. A U+000A or U+000D in a `text`, a `url`, a `title`, an `info`, a container `title` or an attribute value of a
+   metadata span is written `&#xA;` or `&#xD;`.
+4. A space or tab at the start or the end of an `info` is written `&#x20;` or `&#x9;`.
+5. Where neither delimiter of §6.2 rule 3 reads back, the construct writes with `*` or `**`, and characters of
+   `text` nodes are written as character references, in this order until it reads back:
+   1. the first and the last character of its children, where they belong to a `text`;
+   2. the character directly before the construct and the one directly after it, where they belong to a `text`.
+6. When it still does not read back, the writer reports `writing/differs` (§7.2).
+7. A character reference that this section writes is `&#x`, the character's code point in uppercase hexadecimal
+   digits, and `;`.
+
+````markanto-example
+writing.info-edge-space
+```&#32;math
+x
+```
+.
+document
+  codeBlock info=" math" "x\n"
+.
+written:
+```&#x20;math
+x
+```
+````
 
 ```markanto-example
 writing.line-feed-reference
@@ -3913,7 +3994,7 @@ The tree of shared syntax holds the nodes and attributes that the reference read
 baseline's reading (§1.1), with these differences: a link or image keeps its `reference`; link reference and footnote
 definitions stay in their place; the own constructs of chapters 3 to 5 add nodes; the ordered list delimiter and the
 footnote order are not kept; empty texts are removed and adjacent texts are merged (§1.5); a URL is kept as written
-after decoding, without percent-encoding; a footnote reference keeps its `label` as written (§3.4). Everything else
+after decoding, without percent-encoding; a footnote reference keeps its `label` (§3.4). Everything else
 is spelling, which chapter 6 decides.
 
 Each node has a name and fields. The tables list the fields in the order the examples write them (§1.4). A field
@@ -3968,8 +4049,9 @@ written. `attrs` maps names to values in their order. An `id` is an identifier (
 A validator checks a tree against these conditions and names each one it breaks. Every tree the reader gives meets
 them.
 
-For a tree the reader gives, reading its canonical writing gives the same tree. A tree built otherwise is written by
-the same rules; reading its writing may give another tree.
+A writer must read its writing back and compare the tree it reads with the tree it wrote, without ranges. When they
+differ, it reports `writing/differs` with the first block whose tree differs, and gives no writing. For a tree the
+reader gives, such a report is a fault of the writer.
 
 1. Each field holds what §7.1 names: blocks where blocks stand, inlines where inlines stand.
 2. A `paragraph`, a `text`, a `codeSpan`, a `superscript`, a `subscript`, an `inlineMath`, a `definitionItem` term
@@ -3998,7 +4080,8 @@ the end is the position after its last. A node with merged texts (§7.1) spans a
 A node without a character of its own has an **empty range**, whose start and end are the same position:
 
 1. The empty document has the position line 1, column 1.
-2. A table cell that the reader adds to a short row has the position before the line ending of that row.
+2. A table cell that the reader adds to a short row has the position at the end of that row's line, before its line
+   ending if it has one.
 
 A **warning** has a code and a range. The range covers the part of the source the table names.
 
@@ -4007,13 +4090,16 @@ A **warning** has a code and a range. The range covers the part of the source th
 | `encoding/ill-formed` | §2.1 | the run of U+FFFD |
 | `block-id/malformed` | §3.1 | the ID brace |
 | `block-id/unattached` | §3.1 | the ID brace of the block-ID line |
-| `block-id/duplicate` | §3.1, §3.6 | the ID brace that does not give its block an `id` |
+| `block-id/duplicate` | §3.1 | the ID brace that does not give its block an `id` |
+| `block-id/duplicate` | §3.6 | the ID brace of the credit paragraph |
 | `container/attributes` | §3.2 | the brace group |
 | `container/unclosed` | §3.2, §3.3 | the colon fence of the opener; for a lined container, its header line and fence |
 | `definition/unused`, `definition/duplicate`, `footnote/unused`, `footnote/duplicate` | §3.4 | the definition's label, from `[` to `]` |
 | `metadata/unpaired` | §5.2 | the tag |
 | `metadata/attributes`, `resource/content` | §5.2, §5.3 | the opener's tag |
-| `canonical/differs` | §1.2 | the first line of the source that differs from the same line of the canonical writing, with its line ending |
+| `canonical/differs` | §1.2 | the first line of the source that differs from the same line of the canonical writing |
+| `writing/differs` | §7.2 | the first block whose tree differs |
 
-When every line of the source equals the same line of the canonical writing and the writing has more lines,
-`canonical/differs` has the empty range at the end of the source.
+For `canonical/differs`, lines are compared as bytes, each with its line ending. A byte order mark belongs to the
+first line. A line of the source that the writing lacks differs. When every line of the source equals the same line of
+the writing and the writing has more lines, the range is the empty range at the end of the source.
