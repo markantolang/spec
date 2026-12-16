@@ -1,10 +1,12 @@
 # Markanto specification
 
-Markanto is a Markdown variant with one canonical form: it reads familiar
-Markdown tolerantly, models it in a strict semantic AST, and writes exactly one
-canonical form per meaning. This repository holds its normative specification,
-[`spec.md`](spec.md), and the language data the specification names
-([`data/`](data/)).
+Markanto is Markdown for documents that people, apps and AI read and write.
+Every CommonMark or GitHub Markdown document is already Markanto and keeps its
+meaning, apart from a few named exceptions. Markanto adds what a structured
+text needs: ids, containers, definition lists, attributions, maths, sub- and
+superscript, metadata and media blocks. A reader gives a typed tree, not HTML,
+and a writer gives each tree in one canonical form, which strict mode checks.
+This repository holds its normative specification, [`spec.md`](spec.md).
 
 ## Versions
 
@@ -28,8 +30,8 @@ Each version lists its changes in a section "Changes from …" near its start;
 only what Markanto writes differently and what it adds, and it is not
 normative. A change of the specification that touches a construct the guide
 shows changes the guide in the same commit, so that each tag holds the guide of
-its version. The reference implementation parses every example in the guide and
-requires it to be valid and canonical.
+its version. The reference implementation reads every example in the guide and
+requires it to read without a warning.
 
 ## Implementations
 
