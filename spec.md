@@ -56,6 +56,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | image-block | CommonMark §4.8, §6.4 | an image as a block of its own, with an `id` | §5.1 | `image-block.alone` |
 | caption | CommonMark §4.8, §6.4 | keep a description with its image | §5.1 | `image-block.caption` |
 | metadata-span | CommonMark §6.6 | state the language or data of a passage | §5.2 | `metadata.span` |
+| resource-block | CommonMark §4.8, §6.6 | a video, audio, embed or download as a block of its own | §5.3 | `resource.video` |
 
 ### 1.4 Examples
 
@@ -2893,12 +2894,19 @@ emphasis follow.
 `/>`. An **m closer** is an `htmlInline` node that is a closing tag with the tag name `m`. The tag name matches only
 in lowercase.
 
-An m opener's attributes are **well-formed** when all of the following hold:
+A **kind** is an attribute `video`, `audio`, `embed` or `download` without a value. An m opener's attributes are
+**well-formed** when all of the following hold:
 
 1. it has one or more attributes;
-2. each attribute name is `lang`, or `data-` followed by one or more of `a`–`z`, `0`–`9`, `_`, `.` and `-`;
-3. each attribute has a value;
-4. no attribute name stands twice.
+2. at most one of them is a kind;
+3. each other attribute name is `lang`, `group`, `preview`, or `data-` followed by one or more of `a`–`z`, `0`–`9`,
+   `_`, `.` and `-`;
+4. each attribute other than the kind has a value;
+5. `preview` stands only beside the kind `video`, `audio` or `embed`;
+6. no attribute name stands twice.
+
+`lang` names the language of the content, `group` a set of resources that belong together, and `preview` the URL of
+an image that stands for the resource. Each value is kept as written.
 
 An attribute's value is the text between its quotes, or the unquoted value, with its character references decoded
 (CommonMark §2.5).
@@ -2909,10 +2917,13 @@ of a field that holds inlines. Visit its nodes in order, with an empty stack:
 1. At an m opener, push it.
 2. At an m closer, if the stack is empty, warn `metadata/unpaired`, and continue.
 3. Pop the top opener. The two form a pair.
-4. If the opener's attributes are well-formed, replace the opener, the closer and the nodes between them by a
-   `metadataSpan`. Its `attrs` are the attributes in their order, and its children are the nodes between them.
-5. Otherwise leave them in place, and warn `metadata/attributes`.
-6. At the end of the nodes, for each opener left on the stack, warn `metadata/unpaired`.
+4. If the opener's attributes are malformed, leave the pair in place, warn `metadata/attributes`, and continue.
+5. If the opener has a kind and the pair does not fit it (§5.3), leave the pair in place, warn `resource/content`, and
+   continue.
+6. Replace the opener, the closer and the nodes between them by a `metadataSpan`. Its `kind` is the opener's kind,
+   its `attrs` are the other attributes in their order, and its children are the nodes between them.
+
+At the end of the nodes, for each opener left on the stack, warn `metadata/unpaired`.
 
 A pair forms only between nodes of the same parent. A `/>` tag named `m` warns `metadata/unpaired`. The fallback is
 A: an unpaired or malformed tag stays an `htmlInline` node.
@@ -3066,7 +3077,158 @@ document
 canonical
 ```
 
-**Canonical form.** A `metadataSpan` writes `<m`, each attribute after 1 space in its order, `>`, its children and
-`</m>`. An attribute is its name, `=` and its value. The value is bare when it can be (CommonMark §6.6). Otherwise it
+**Canonical form.** A `metadataSpan` writes `<m`, its kind after 1 space, each attribute after 1 space in its order,
+`>`, its children and `</m>`. An attribute is its name, `=` and its value. The value is bare when it can be (CommonMark §6.6). Otherwise it
 stands in `"`, or in `'` when it holds a `"` and no `'`, and with a `"` and a `'` it stands in `"` with each `"`
 written `&quot;`. An `&` that would begin a character reference is written `&amp;`.
+
+### 5.3 Resource blocks
+
+**Baseline.** `<m video>[Talk](talk.mp4)</m>` is a paragraph holding an `htmlInline`, a `link` and an `htmlInline`
+(CommonMark §6.3, §6.6).
+
+**Definition.** A **caption tail** is a `softBreak` or `hardBreak` followed by an `emphasis`, as the last two nodes.
+A pair of §5.2 **fits** its kind when the nodes between its opener and its closer are one `link`, optionally followed
+by a caption tail, and:
+
+1. for `video`, `audio` and `embed`: the opener is the first node and the closer the last node of a paragraph;
+2. for `download`: if a caption tail follows, the opener is the first node and the closer the last node of a
+   paragraph.
+
+**Reading.** In the pass of §5.1, visit each paragraph that holds exactly one node, a `metadataSpan`:
+
+1. If the span has no kind and holds an `image`, optionally followed by a caption tail, replace the paragraph by an
+   `imageBlock` as §5.1 step 4 does, and set its `attrs` from the span.
+2. If the span has a kind, replace the paragraph by a `videoBlock`, `audioBlock`, `embedBlock` or `downloadBlock`.
+   It takes the link's `url`, `title` and `reference`, the link's children as `label`, the emphasis's children of a
+   caption tail as `caption`, the span's `attrs`, and the paragraph's `id`.
+3. Otherwise the paragraph stays.
+
+A `download` span elsewhere stays in its place: a link to download. The fallback is A: a pair that does not fit its
+kind stays raw HTML.
+
+```markanto-example
+resource.video
+<m video preview=talk.jpg>[Talk](talk.mp4 "Our talk")</m>
+.
+document
+  videoBlock url="talk.mp4" title="Our talk" attrs={"preview":"talk.jpg"}
+    label:
+      text "Talk"
+.
+canonical
+```
+
+```markanto-example
+resource.caption
+<m audio>[Song](song.mp3)\
+*Recorded in **2026***</m> {#song}
+.
+document
+  audioBlock url="song.mp3" id="song"
+    label:
+      text "Song"
+    caption:
+      text "Recorded in "
+      strong
+        text "2026"
+.
+canonical
+```
+
+```markanto-example
+resource.image
+<m group=trip data-size=50%>![Beach](beach.jpg)
+*At the sea*</m>
+.
+document
+  imageBlock url="beach.jpg" attrs={"group":"trip","data-size":"50%"}
+    alt:
+      text "Beach"
+    caption:
+      text "At the sea"
+.
+written:
+<m group=trip data-size=50%>![Beach](beach.jpg)\
+*At the sea*</m>
+```
+
+```markanto-example
+resource.download-inline
+Get <m download>[the report](report.pdf)</m> here.
+.
+document
+  paragraph
+    text "Get "
+    metadataSpan kind="download"
+      link url="report.pdf"
+        text "the report"
+    text " here."
+.
+canonical
+```
+
+```markanto-example
+resource.download-block
+<m download>[![Cover](cover.jpg)](report.pdf)</m>
+.
+document
+  downloadBlock url="report.pdf"
+    label:
+      image url="cover.jpg"
+        alt:
+          text "Cover"
+.
+canonical
+```
+
+```markanto-example
+resource.inline-video
+See <m video>[Talk](talk.mp4)</m> here.
+.
+document
+  paragraph
+    text "See "
+    htmlInline "<m video>"
+    link url="talk.mp4"
+      text "Talk"
+    htmlInline "</m>"
+    text " here."
+.
+warning resource/content
+canonical
+```
+
+```markanto-example
+resource.no-link
+<m embed>Demo</m>
+.
+document
+  paragraph
+    htmlInline "<m embed>"
+    text "Demo"
+    htmlInline "</m>"
+.
+warning resource/content
+canonical
+```
+
+```markanto-example
+resource.preview-on-image
+<m preview=a.jpg>![Beach](beach.jpg)</m>
+.
+document
+  paragraph
+    htmlInline "<m preview=a.jpg>"
+    image url="beach.jpg"
+      alt:
+        text "Beach"
+    htmlInline "</m>"
+.
+warning metadata/attributes
+canonical
+```
+
+**Canonical form.** A resource block writes `<m`, its kind, its attributes as §5.2 writes them, `>`, its link, and
+`</m>`. With a caption, a `\`, a line ending and the caption as an emphasis stand before `</m>`. An `imageBlock` with
+`attrs` writes the same way, without a kind, with its image in place of the link.
