@@ -37,6 +37,8 @@ Each row is an index entry. Its procedure decides; the row does not.
 | Exception | Baseline section | Gain | Procedure | Example |
 | --- | --- | --- | --- | --- |
 | block-id | CommonMark §4.2, §4.8 | name a block for links and tracking | §3.1 | `block-id.paragraph` |
+| fenced-container | CommonMark §4.8 | group blocks anywhere, nested | §3.2 | `fenced.typed` |
+| container-attributes | CommonMark §4.8 | address and configure a container | §3.2 | `fenced.attributes` |
 
 ### 1.4 Examples
 
@@ -479,3 +481,379 @@ Text \{#a} {#b}
 2. Every other block of the table above writes its `id` on a block-ID line directly after the block, without
    indentation relative to the block's container.
 3. Text of a heading or paragraph that would read as an ID brace writes its `{` as `\{`.
+
+### 3.2 Fenced containers
+
+**Baseline.** A line of colons is paragraph text (CommonMark §4.8). An opener, its content and its closer read as
+one paragraph when no blank line stands between them.
+
+**Definition.** A **colon fence** is a line of up to 3 spaces of indentation, a run of 3 or more `:`, and the rest of
+the line. Its **length** is the number of `:` in the run. It is **bare** when its rest holds only spaces or tabs.
+
+A **fenced container** is a `container` whose `form` is `"fenced"`. It holds blocks. It opens at a colon fence that
+is not bare, or at a bare colon fence that closes nothing, and it closes at a bare colon fence. It may stand wherever
+a block may stand, and it continues on every line until it closes.
+
+A **TYPE character** is any character other than whitespace, a control character, `<`, `>`, `[`, `]`, `{`, `}`,
+`|`, `\` and `` ` ``.
+
+A **brace group** is `{`, zero or more characters other than `{`, `}` and a line ending, and `}`. It is
+**well-formed** when it holds, after optional spaces or tabs, one or more fields separated by spaces or tabs, and
+then optional spaces or tabs, where:
+
+1. a field is `#` and an identifier (§3.1), or a key, `=` and a value;
+2. a key is a letter `A`–`Z` or `a`–`z`, then zero or more of `A`–`Z`, `a`–`z`, `0`–`9`, `_` and `-`, and is not
+   `id`;
+3. a value is one or more characters other than spaces, tabs, `"`, `'` and `=`, or `"`, zero or more characters
+   other than `"` and `\` or the escapes `\"` and `\\`, and `"`;
+4. at most one field is an `#` field;
+5. no key stands in two fields.
+
+Otherwise it is **malformed**.
+
+**Reading.** At a block start, when the line is a colon fence:
+
+1. If the colon fence is not bare, open a fenced container with the fence's length, and read its header from the rest
+   of the line.
+2. If the colon fence is bare, find the innermost open fenced container that the line has reached.
+3. If one is found and the fence's length is at least that container's length, close that container and every block
+   open inside it.
+4. For each fenced container that step 3 closed other than the one found, warn `container/unclosed`.
+5. If step 3 closed nothing, open a fenced container with the fence's length and no header.
+
+A colon fence may interrupt a paragraph. When the block that holds an open fenced container closes:
+
+6. Close the fenced container, and warn `container/unclosed`.
+
+**Header.** To read a header from the rest of the opener's line:
+
+1. Remove spaces and tabs at the start and at the end of the rest.
+2. If the rest ends with a brace group whose `{` is not part of a backslash escape, take that brace group.
+3. If the brace group is well-formed, remove it and the spaces or tabs before it from the rest.
+4. If the brace group is well-formed, set `id` from its `#` field and `attrs` from its other fields, in their order.
+5. If the brace group is malformed, keep it in the rest, and warn `container/attributes`.
+6. Take the longest run of TYPE characters at the start of the rest as `containerType`. If the run is empty,
+   `containerType` is null.
+7. Remove the run and the spaces or tabs after it from the rest.
+8. Decode the backslash escapes and character references of the rest, as in an info string (CommonMark §4.5).
+9. Take the rest as `title`. If it is empty, `title` is null.
+
+The fallback of an unclosed container is B: it closes at the end of its owner. The fallback of a malformed brace
+group is B: it stays title text.
+
+```markanto-example
+fenced.typed
+::: note
+x
+:::
+.
+document
+  container form="fenced" containerType="note"
+    paragraph
+      text "x"
+.
+canonical
+```
+
+```markanto-example
+fenced.no-space
+:::note
+x
+:::
+.
+document
+  container form="fenced" containerType="note"
+    paragraph
+      text "x"
+.
+written:
+::: note
+x
+:::
+```
+
+```markanto-example
+fenced.title
+::: note Read this first
+x
+:::
+.
+document
+  container form="fenced" containerType="note" title="Read this first"
+    paragraph
+      text "x"
+.
+canonical
+```
+
+```markanto-example
+fenced.bracket-title
+:::tip[My title]
+x
+:::
+.
+document
+  container form="fenced" containerType="tip" title="[My title]"
+    paragraph
+      text "x"
+.
+written:
+::: tip [My title]
+x
+:::
+```
+
+```markanto-example
+fenced.anonymous
+:::
+x
+:::
+.
+document
+  container form="fenced"
+    paragraph
+      text "x"
+.
+canonical
+```
+
+```markanto-example
+fenced.empty
+:::
+:::
+.
+document
+  container form="fenced"
+.
+canonical
+```
+
+```markanto-example
+fenced.attributes
+::: note {#a level=2 label="Two words"}
+x
+:::
+.
+document
+  container form="fenced" containerType="note" attrs={"level":"2","label":"Two words"} id="a"
+    paragraph
+      text "x"
+.
+canonical
+```
+
+```markanto-example
+fenced.attributes-no-space
+:::note{#a}
+x
+:::
+.
+document
+  container form="fenced" containerType="note" id="a"
+    paragraph
+      text "x"
+.
+written:
+::: note {#a}
+x
+:::
+```
+
+```markanto-example
+fenced.escaped-title
+::: note Set \{a}
+x
+:::
+.
+document
+  container form="fenced" containerType="note" title="Set {a}"
+    paragraph
+      text "x"
+.
+canonical
+```
+
+```markanto-example
+fenced.nested
+::: note
+::: tip
+x
+:::
+:::
+.
+document
+  container form="fenced" containerType="note"
+    container form="fenced" containerType="tip"
+      paragraph
+        text "x"
+.
+canonical
+```
+
+```markanto-example
+fenced.nested-longer
+::::
+:::
+x
+:::
+::::
+.
+document
+  container form="fenced"
+    container form="fenced"
+      paragraph
+        text "x"
+.
+written:
+:::
+:::
+x
+:::
+:::
+```
+
+```markanto-example
+fenced.interrupts-paragraph
+Text
+::: note
+x
+:::
+.
+document
+  paragraph
+    text "Text"
+  container form="fenced" containerType="note"
+    paragraph
+      text "x"
+.
+written:
+Text
+
+::: note
+x
+:::
+```
+
+```markanto-example
+fenced.in-list-item
+- ::: note
+  x
+  :::
+.
+document
+  list ordered=false tight=true
+    listItem
+      container form="fenced" containerType="note"
+        paragraph
+          text "x"
+.
+canonical
+```
+
+```markanto-example
+fenced.id-line-after
+::: note
+x
+:::
+{#a}
+.
+document
+  container form="fenced" containerType="note" id="a"
+    paragraph
+      text "x"
+.
+written:
+::: note {#a}
+x
+:::
+```
+
+```markanto-example
+fenced.unclosed
+::: note
+x
+.
+document
+  container form="fenced" containerType="note"
+    paragraph
+      text "x"
+.
+warning container/unclosed
+written:
+::: note
+x
+:::
+```
+
+```markanto-example
+fenced.closer-outside-item
+- ::: note
+  x
+:::
+.
+document
+  list ordered=false tight=true
+    listItem
+      container form="fenced" containerType="note"
+        paragraph
+          text "x"
+  container form="fenced"
+.
+warning container/unclosed
+warning container/unclosed
+written:
+- ::: note
+  x
+  :::
+
+:::
+:::
+```
+
+```markanto-example
+fenced.attributes-malformed
+::: note {.wide}
+x
+:::
+.
+document
+  container form="fenced" containerType="note" title="{.wide}"
+    paragraph
+      text "x"
+.
+warning container/attributes
+written:
+::: note \{.wide}
+x
+:::
+```
+
+```markanto-example
+fenced.braces-first
+:::{note}
+x
+:::
+.
+document
+  container form="fenced" title="{note}"
+    paragraph
+      text "x"
+.
+warning container/attributes
+written:
+::: \{note}
+x
+:::
+```
+
+**Canonical form.**
+
+1. The opener is `:::`, then 1 space and the `containerType`, if there is one.
+2. A `title` follows after 1 space. Each `{` in it is written `\{`, and each other character that would read otherwise
+   is escaped.
+3. `id` and `attrs` follow after 1 space, as one brace group: the `#` field first, then the other fields in their
+   order, separated by 1 space. A value is bare when it can be, and quoted otherwise.
+4. The content follows on the next line, at the opener's indentation.
+5. The closer is `:::`, at the opener's indentation.
+6. A `container` whose `containerType` is null has a `title` that is null or starts with a character other than a
+   TYPE character.
