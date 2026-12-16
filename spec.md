@@ -3611,3 +3611,111 @@ written:
 a&#x20;
 b
 ```
+
+## 7. Data model
+
+### 7.1 The tree
+
+The tree of shared syntax is cmark-gfm's tree, its nodes and the attributes its XML writer emits, with these
+differences: a link or image keeps its `reference`; link reference and footnote definitions stay in their place; the
+own constructs of chapters 3 to 5 add nodes; the ordered list delimiter and the footnote order are not kept; adjacent
+texts are merged; a URL is kept as written after decoding, without percent-encoding. Everything else is spelling,
+which chapter 6 decides.
+
+Each node has a name and fields. The tables list the fields in the order the examples write them (§1.4). A field
+marked `?` may be absent. An absent `title` and an empty one are the same value.
+
+**Blocks.**
+
+| Node | Fields |
+| --- | --- |
+| `document` | `children` (blocks) |
+| `paragraph` | `id?`, `children` (inlines) |
+| `heading` | `level` (1 to 6), `id?`, `children` (inlines) |
+| `thematicBreak` | `id?` |
+| `blockQuote` | `id?`, `attribution?` (inlines), `children` (blocks) |
+| `list` | `ordered`, `start?` (ordered only), `tight`, `id?`, `children` (`listItem`) |
+| `listItem` | `checked?`, `children` (blocks) |
+| `codeBlock` | `info?`, `id?`, `value` |
+| `htmlBlock` | `value` |
+| `definition` | `label`, `url`, `title?` |
+| `table` | `align` (`"none"`, `"left"`, `"center"` or `"right"` per column), `id?`, `head` (`tableRow`), `body` (`tableRow`) |
+| `tableRow` | `children` (`tableCell`) |
+| `tableCell` | `children` (inlines) |
+| `footnoteDefinition` | `label`, `id?`, `children` (blocks) |
+| `container` | `form` (`"fenced"` or `"lined"`), `containerType?`, `title?`, `attrs?`, `id?`, `children` (blocks) |
+| `definitionList` | `id?`, `children` (`definitionItem`) |
+| `definitionItem` | `tight`, `id?`, `term` (inlines), `children` (`definitionDetails`) |
+| `definitionDetails` | `children` (blocks) |
+| `mathBlock` | `info?`, `id?`, `value` |
+| `imageBlock` | `url`, `title?`, `reference?`, `attrs?`, `id?`, `alt` (inlines), `caption?` (inlines) |
+| `videoBlock`, `audioBlock`, `embedBlock`, `downloadBlock` | `url`, `title?`, `reference?`, `attrs?`, `id?`, `label` (inlines), `caption?` (inlines) |
+
+**Inlines.**
+
+| Node | Fields |
+| --- | --- |
+| `text` | `value` |
+| `softBreak`, `hardBreak` | — |
+| `codeSpan` | `value` |
+| `emphasis`, `strong`, `strikethrough`, `mark`, `insert` | `children` (inlines) |
+| `superscript`, `subscript`, `inlineMath` | `value` |
+| `link` | `url`, `title?`, `reference?`, `children` (inlines) |
+| `image` | `url`, `title?`, `reference?`, `alt` (inlines) |
+| `htmlInline` | `value` |
+| `footnoteReference` | `label` |
+| `metadataSpan` | `kind?`, `attrs?`, `children` (inlines) |
+
+A `reference` is `{"kind": …, "label": …}`: its kind is `"full"`, `"collapsed"` or `"shortcut"`, its label as
+written. `attrs` maps names to values in their order. An `id` is an identifier (§3.1).
+
+### 7.2 Conditions
+
+Every tree the reader gives meets these conditions. A validator refuses a tree that breaks one and names it. For a
+tree that meets them all, reading its canonical writing gives the same tree.
+
+1. Each field holds what §7.1 names: blocks where blocks stand, inlines where inlines stand.
+2. A `paragraph`, a `text`, a `codeSpan`, a `superscript`, a `subscript`, an `inlineMath`, a `definitionItem` term
+   and the `children` of a `definitionItem` are not empty.
+3. A `text` holds no line ending, and no two `text` nodes stand next to each other.
+4. A `text` holds nothing that GFM reads as an extended e-mail autolink (GFM §6.9), since no escape keeps it text.
+5. A `codeSpan`, `superscript`, `subscript` or `inlineMath` value, an `info`, a `title`, a `containerType` and a
+   container `title` hold no line ending.
+6. A non-empty `codeBlock` or `mathBlock` value ends with a line ending.
+7. A `softBreak` or `hardBreak` is not the first or the last node of a block's inlines, and does not follow
+   another break.
+8. A `heading` of level 3 to 6 holds no break. A `tableCell` holds no break.
+9. No `link` holds a `link` at any depth.
+10. Every row of a table has as many cells as `align` has entries.
+11. `start` lies in 0 to 999,999,999.
+12. A `footnoteReference` names a `footnoteDefinition` of the document by its matching key (§3.4).
+13. A `listItem` with `checked` begins with a `paragraph`.
+14. In an item of a tight list, a block that directly follows a `paragraph` is not a `paragraph`, not a `table`,
+    not a `definitionList`, not an ordered `list` whose `start` is not 1, and not a `list` whose first item is empty.
+15. A `blockQuote` has an `attribution` only when it has children.
+16. A `container` without `containerType` has a `title` that is absent or does not begin with a TYPE character
+    (§3.2). A `lined` container is a child of the `document`, and its `containerType` begins with a letter.
+17. A `paragraph` is not one that §5.1 or §5.3 would turn into an image or resource block.
+18. A `metadataSpan` has a `kind` or `attrs`, and its `attrs` are well-formed (§5.2). A `metadataSpan` whose kind is
+    `video`, `audio` or `embed` does not occur; one whose kind is `download` holds exactly one `link`.
+19. An `htmlBlock` value reads as one HTML block (CommonMark §4.6), and an `htmlInline` value as one raw HTML tag,
+    comment, processing instruction, declaration or CDATA section (CommonMark §6.6).
+
+### 7.3 Positions and warnings
+
+A reading gives the tree and, beside it, a range for every node and a list of warnings. Neither is part of the tree,
+and two trees are equal without them.
+
+A **range** is a start position and an end position (§2.2). The start is the node's first character in the source;
+the end is the position after its last. A node with merged texts (§7.1) spans all of them.
+
+A **warning** has a code and a range. The codes:
+
+| Code | Section |
+| --- | --- |
+| `encoding/ill-formed` | §2.1 |
+| `block-id/malformed`, `block-id/unattached`, `block-id/duplicate` | §3.1 |
+| `container/attributes`, `container/unclosed` | §3.2, §3.3 |
+| `definition/unused`, `definition/duplicate`, `footnote/unused`, `footnote/duplicate` | §3.4 |
+| `metadata/unpaired`, `metadata/attributes` | §5.2 |
+| `resource/content` | §5.3 |
