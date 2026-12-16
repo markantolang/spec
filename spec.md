@@ -10,7 +10,7 @@ Markanto is CommonMark 0.31.2 with the GFM extensions and the exceptions of §1.
 
 The **baseline** is that combination without the exceptions:
 
-1. CommonMark 0.31.2 decides the shared core.
+1. CommonMark 0.31.2 decides the shared core. Where its text leaves a reading open, commonmark.js 0.31.2 decides.
 2. Tables, task list items, strikethrough, extended autolinks and footnotes read as the reference reader reads them,
    except where the table below names a difference.
 3. Every character property comes from Unicode 18.0.0 (§2.4).
@@ -25,10 +25,8 @@ the reader's implementation limits, such as the longest backtick run it matches.
 
 | Case | Baseline | Reference reader | Example |
 | --- | --- | --- | --- |
-| a numeric character reference of 8 decimal or 7 to 8 hexadecimal digits | text (CommonMark §2.5) | the decoded character | CommonMark example 28 |
-| a delimiter run beside a non-ASCII character of general category S | punctuation (CommonMark §2.1) | not punctuation | CommonMark example 354 |
+| the shared core | CommonMark 0.31.2, then commonmark.js 0.31.2 (item 1) | CommonMark 0.29, with its own decoding order | CommonMark examples 28 and 354, `writing.info-edge-space` |
 | a character whose properties differ between Unicode 18.0.0 and the reader's data | Unicode 18.0.0 | the reader's data | `source-text.unicode-version` |
-| an info string whose source begins or ends with a character reference of a space or tab | that space or tab kept (CommonMark §4.5) | that space or tab removed | `writing.info-edge-space` |
 | a link whose text holds an angle autolink | no link holds a link (CommonMark §6.3) | the autolink nested in the link | `link.autolink-inside` |
 | an unchecked task list item whose first line holds `[x]` or `[X]` later on | unchecked | checked (`tasklist.c:92`) | `baseline.task-later-x` |
 
@@ -1412,9 +1410,11 @@ In postprocessing (§1.5):
 3. For each binding definition that no reference uses, warn `definition/unused` or `footnote/unused`.
 
 A link reference uses the binding definition of its key (CommonMark §6.3). A **footnote reference** reads as cmark-gfm
-reads it (`inlines.c:1238`): a bracket text that forms no link, whose text after decoding starts with `^`. The rest
-of that text is its `label`. It is a footnote reference when its label matches the key of a footnote definition, and
-it uses the binding footnote definition of that key.
+reads it (`inlines.c:1238`): a bracket text that forms no link, whose first inline is a `text` that starts with `^`
+after decoding. Its `label` is the rest of that `text` and of the `text` nodes that directly follow it; the nodes
+after them are dropped (`inlines.c:1266`). It is a footnote reference when its label matches the key of a footnote
+definition, and it uses the binding footnote definition of that key. Otherwise it is a `text` of `[^`, its label and
+`]` (`blocks.c:512`).
 
 ```markanto-example
 definitions.footnote-paragraph
@@ -1666,7 +1666,7 @@ written:
 2. Its children follow after 1 space, from the same line on.
 3. Every further line of the children is indented 4 spaces, and a blank line separates two children.
 4. A link reference definition is written as chapter 6 says.
-5. A footnote reference is `[^`, its `label` and `]`.
+5. A footnote reference is `[^`, its `label` written as a `text` is (§6.2), and `]`.
 
 ### 3.5 Definition lists
 
@@ -2896,7 +2896,11 @@ leaves to the user agent whether such a break shows as a space.
 **Baseline.** No link holds a link (CommonMark §6.3). The reference reader reads an angle autolink (CommonMark §6.5)
 inside a link's text as a link inside the link.
 
-**Reading.** In postprocessing (§1.5), for each `link` that another `link` holds at any depth:
+**Reading.** When the inline reader reads an angle autolink, the link openers before it stay active, as
+commonmark.js 0.31.2 leaves them: only a closed link deactivates them (`inlines.js:735`). A link that closes later
+holds the autolink.
+
+In postprocessing (§1.5), for each `link` that another `link` holds at any depth:
 
 1. Replace it by its children.
 
@@ -3417,28 +3421,29 @@ at that place; otherwise the rule's other spelling is used.
 ### 6.1 Blocks
 
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
-   each other, and the blocks of an item follow each other, without a blank line.
+   each other, and the blocks of an item follow each other, without a blank line. After an `htmlBlock` that one of
+   the start conditions 1 to 5 of CommonMark §4.6 begins, and that is the last block of its parent, the next block
+   follows without a blank line.
 2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation.
 3. **Heading.** `#` as often as its level, a space and its inlines; an empty heading is the `#` run alone. A heading
    of level 1 or 2 whose written inlines take more than one line is written as its lines and a line `===` or `---`
    (CommonMark §4.3).
 4. **Thematic break.** `***`.
-5. **Code block.** A fence of backticks, 3 long or one longer than the longest backtick run in the content, then
-   directly the info string, the content and the fence again. If the info string holds a backtick, the fence is of tildes, by the
-   same length rule for tildes. A code block read from indentation is written fenced. The info string writes `\` and
+5. **Code block.** A fence of backticks, 3 long or one longer than the longest backtick run in the content, then the
+   info string, the content and the fence again. The info string follows the fence directly, or after 1 space when it
+   begins with the fence's character. If the info string holds a backtick, the fence is of tildes, by the same length
+   rule for tildes. A code block read from indentation is written fenced. The info string writes `\` and
    `&` as a destination does (§6.2).
 6. **HTML block.** Its value unchanged.
 7. **Block quote.** Each line of its content after `> `; an empty line of it is `>`.
 8. **List.**
-   1. A bullet list item starts with `-`. An ordered one starts with the list's `start` plus the item's index, at
-      most 999999999, and `.`.
-   2. A list that directly follows a list of the same kind in the same parent uses `*` or `)` instead, and the next
-      one again `-` or `.`.
+   1. A bullet list uses the first of `-`, `*` and `+` that differs from the bullet of a bullet list it directly
+      follows in the same parent, and with which no item's marker and first line read together as a thematic break.
+   2. An ordered item starts with the list's `start` plus the item's index, at most 999999999, and `.`. An ordered
+      list that directly follows an ordered list using `.` in the same parent uses `)` instead.
    3. One space follows the marker, and every further line of the item is indented to the column after it.
    4. An empty item that is not a task item is its marker alone.
-   5. A bullet list in which the marker and the first line of an item would read together as a thematic break uses
-      `+` for all its items.
-   6. A task item puts `[ ]` or `[x]` and a space after the marker's space. If it has no children, or its first child
+   5. A task item puts `[ ]` or `[x]` and a space after the marker's space. If it has no children, or its first child
       is not a paragraph, an image block or a resource block, that is the whole line, ending with that space, and its
       children start on the next line.
 9. **Table.** Each row is `| `, its cells separated by ` | `, and ` |`. In the written inlines of a cell, each `|` is
@@ -3652,6 +3657,38 @@ writing.task-empty
 document
   list ordered=false tight=true
     listItem checked=true
+.
+canonical
+```
+
+```markanto-example
+writing.list-markers
+* - -
+
+- ***
+.
+document
+  list ordered=false tight=true
+    listItem
+      list ordered=false tight=true
+        listItem
+          list ordered=false tight=true
+            listItem
+  list ordered=false tight=true
+    listItem
+      thematicBreak
+.
+canonical
+```
+
+```markanto-example
+writing.fence-info-tilde
+~~~ ~`
+x
+~~~
+.
+document
+  codeBlock info="~`" "x\n"
 .
 canonical
 ```
@@ -4049,9 +4086,11 @@ written. `attrs` maps names to values in their order. An `id` is an identifier (
 A validator checks a tree against these conditions and names each one it breaks. Every tree the reader gives meets
 them.
 
-A writer must read its writing back and compare the tree it reads with the tree it wrote, without ranges. When they
-differ, it reports `writing/differs` with the first block whose tree differs, and gives no writing. For a tree the
-reader gives, such a report is a fault of the writer.
+A writer must read its writing back in normal mode and compare the tree it reads with the tree it wrote, without
+ranges. When they differ, it reports `writing/differs` and gives no writing. The report names the first block, in
+document order, whose tree differs and none of whose child blocks differs: by its path of child indexes from the
+document, and by its range when the tree it wrote has ranges. For a tree the reader gives, such a report is a fault of
+the writer.
 
 1. Each field holds what §7.1 names: blocks where blocks stand, inlines where inlines stand.
 2. A `paragraph`, a `text`, a `codeSpan`, a `superscript`, a `subscript`, an `inlineMath`, a `definitionItem` term
@@ -4082,6 +4121,7 @@ A node without a character of its own has an **empty range**, whose start and en
 1. The empty document has the position line 1, column 1.
 2. A table cell that the reader adds to a short row has the position at the end of that row's line, before its line
    ending if it has one.
+3. An empty table cell between two `|` has the position after the first of them.
 
 A **warning** has a code and a range. The range covers the part of the source the table names.
 
@@ -4098,8 +4138,8 @@ A **warning** has a code and a range. The range covers the part of the source th
 | `metadata/unpaired` | §5.2 | the tag |
 | `metadata/attributes`, `resource/content` | §5.2, §5.3 | the opener's tag |
 | `canonical/differs` | §1.2 | the first line of the source that differs from the same line of the canonical writing |
-| `writing/differs` | §7.2 | the first block whose tree differs |
+| `writing/differs` | §7.2 | the block the report names |
 
-For `canonical/differs`, lines are compared as bytes, each with its line ending. A byte order mark belongs to the
-first line. A line of the source that the writing lacks differs. When every line of the source equals the same line of
+For `canonical/differs`, lines are compared as bytes, each with its line ending; a reader that takes UTF-16 code units
+(§2.1) compares code units with the writing encoded as UTF-16. A byte order mark belongs to the first line. A line of the source that the writing lacks differs. When every line of the source equals the same line of
 the writing and the writing has more lines, the range is the empty range at the end of the source.
