@@ -2783,6 +2783,8 @@ stack can close. When the inline reader has found the end of an extended autolin
    link. Otherwise stop.
 2. Cut the punctuation at the link's end as the baseline does, and go to step 1.
 
+An extended autolink that begins with `www.` can also directly follow a `==` or `++` run of 2 characters.
+
 An unmatched run warns nothing.
 
 ```markanto-example
@@ -2862,6 +2864,19 @@ document
     text " "
     link url="https://a.de/?q=YWJj=="
       text "https://a.de/?q=YWJj=="
+.
+canonical
+```
+
+```markanto-example
+highlight.autolink-www
+==www.a.de==
+.
+document
+  paragraph
+    mark
+      link url="http://www.a.de"
+        text "www.a.de"
 .
 canonical
 ```
