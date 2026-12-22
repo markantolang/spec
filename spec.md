@@ -287,8 +287,8 @@ Each row is an index entry. Its procedure decides; the row does not.
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
 | math-block | CommonMark §4.5 | a formula as its own node | §3.7 | `math.block` |
-| highlight | CommonMark §6.9 | mark a passage | §4.2 | `highlight.basic` |
-| insertion | CommonMark §6.9 | mark added wording | §4.2 | `insertion.basic` |
+| highlight | CommonMark §6.9, GFM §6.9 | mark a passage | §4.2 | `highlight.basic` |
+| insertion | CommonMark §6.9, GFM §6.9 | mark added wording | §4.2 | `insertion.basic` |
 | superscript | CommonMark §6.9 | raise an exponent in plain text | §4.3 | `superscript.basic` |
 | subscript | GFM §6.5 | lower an index in plain text, as Pandoc and comrak write it | §4.3 | `subscript.basic` |
 | inline-math | CommonMark §6.9 | a formula inside a sentence | §4.4 | `inline-math.dollars` |
@@ -2776,6 +2776,13 @@ Tag 4\~5 und 7\~8, ~/dev
 In process emphasis (CommonMark §6.3), a `==` or `++` closer matches the nearest opener of its character, as a `**`
 closer does. The inlines between them become the children of a `mark` or an `insert`.
 
+A `==` or `++` run on the delimiter stack is **open** when it can open and no run of its character above it on the
+stack can close. When the inline reader has found the end of an extended autolink as the baseline does (GFM §6.9):
+
+1. If the link ends with a run of exactly 2 `=` or 2 `+`, and a run of that character is open, cut the run from the
+   link. Otherwise stop.
+2. Cut the punctuation at the link's end as the baseline does, and go to step 1.
+
 An unmatched run warns nothing.
 
 ```markanto-example
@@ -2817,6 +2824,49 @@ canonical
 ```
 
 ```markanto-example
+highlight.autolink
+==https://a.de==
+.
+document
+  paragraph
+    mark
+      link url="https://a.de"
+        text "https://a.de"
+.
+canonical
+```
+
+```markanto-example
+highlight.autolink-punctuation
+==Siehe https://a.de/x==.
+.
+document
+  paragraph
+    mark
+      text "Siehe "
+      link url="https://a.de/x"
+        text "https://a.de/x"
+    text "."
+.
+canonical
+```
+
+```markanto-example
+highlight.autolink-not-open
+==a== https://a.de/?q=YWJj==
+.
+document
+  paragraph
+    mark
+      text "a"
+    text " "
+    link url="https://a.de/?q=YWJj=="
+      text "https://a.de/?q=YWJj=="
+.
+canonical
+```
+
+```markanto-example
 insertion.basic
 ++a++
 .
@@ -2835,6 +2885,18 @@ C++ and C++
 document
   paragraph
     text "C++ and C++"
+.
+canonical
+```
+
+```markanto-example
+insertion.autolink-not-open
+https://de.wikipedia.org/wiki/C++
+.
+document
+  paragraph
+    link url="https://de.wikipedia.org/wiki/C++"
+      text "https://de.wikipedia.org/wiki/C++"
 .
 canonical
 ```
