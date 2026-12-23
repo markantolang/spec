@@ -284,6 +284,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | definitions-kept | CommonMark §4.7, cmark-gfm footnotes | keep the text of every definition | §3.4 | `definitions.footnote-unused` |
 | footnote-binding | cmark-gfm footnotes | the definition that starts first binds | §3.4 | `definitions.footnote-nested-duplicate` |
 | footnote-blank-line | cmark-gfm footnotes | a line of spaces is blank, as in CommonMark | §3.4 | `definitions.footnote-space-line` |
+| footnote-text | cmark-gfm footnotes | no text is lost from brackets that hold more than a label | §3.4 | `definitions.footnote-other-inline` |
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
 | math-block | CommonMark §4.5 | a formula as its own node | §3.7 | `math.block` |
@@ -1680,11 +1681,12 @@ In postprocessing (§1.5):
 3. For each binding definition that no reference uses, warn `definition/unused` or `footnote/unused`.
 
 A link reference uses the binding definition of its key (CommonMark §6.3). A **footnote reference** reads as cmark-gfm
-reads it (`inlines.c:1238`): a bracket text that forms no link, whose first inline is a `text` that starts with `^`
-after decoding. Its `label` is the rest of that `text` and of the `text` nodes that directly follow it; the nodes
-after them are dropped (`inlines.c:1266`). It is a footnote reference when its label matches the key of a footnote
-definition, and it uses the binding footnote definition of that key. Otherwise it is a `text` of `[^`, its label and
-`]` (`blocks.c:512`). A reference that the tree does not hold, such as one among the dropped nodes, uses nothing.
+reads it (`inlines.c:1238`), but only from text: a bracket text that forms no link, that starts with `^` after
+decoding, and whose inlines are all `text` when its `]` is read, as a delimiter run then is. Its `label` is the rest of
+that text. It is a footnote reference when its label matches the key of a footnote definition, and it uses the binding
+footnote definition of that key. Otherwise it is a `text` of `[^`, its label and `]` (`blocks.c:512`). When the bracket
+text holds another inline, its brackets are text and its inlines stay; cmark-gfm drops that inline and what follows it
+(`inlines.c:1266`).
 
 ```markanto-example
 definitions.footnote-paragraph
@@ -1829,6 +1831,29 @@ document
       text "Note."
 .
 canonical
+```
+
+```markanto-example
+definitions.footnote-other-inline
+See [^a~1~] and [^a].
+
+[^a]: Note.
+.
+document
+  paragraph
+    text "See [^a"
+    subscript "1"
+    text "] and "
+    footnoteReference label="a"
+    text "."
+  footnoteDefinition label="a"
+    paragraph
+      text "Note."
+.
+written:
+See \[^a~1~] and [^a].
+
+[^a]: Note.
 ```
 
 ```markanto-example
