@@ -9,7 +9,8 @@ Markdown reads the same in Markanto, except in the places below. The [specificat
 
 - **One `~` on each side is subscript:** `H~2~O`. GitHub strikes `~Hi~` through; in Markanto, strike with `~~Hi~~`.
 - **`$` around a formula is maths:** `a $x^2$ b`. A price stays text: in `It costs $5 or $10.` a digit follows the
-  second `$`. Write `\$` for a `$` that must stay text.
+  second `$`. Write `\$` for a `$` that must stay text. Two `$` on each side read as well: alone in a
+  paragraph, `$$x^2$$` is a block of maths; inside a sentence, it is a formula in the sentence.
 - **`^` on each side is superscript:** `m^2^`.
 - **`==` and `++` mark text:** `==marked==`, `++inserted++`.
 - **`{#name}` at the end of a heading or paragraph is its id:** `## Title {#intro}`.
