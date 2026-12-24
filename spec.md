@@ -2998,7 +2998,8 @@ document
       link url="https://a.de"
         text "https://a.de"
 .
-canonical
+written:
+==<https://a.de>==
 ```
 
 ```markanto-example
@@ -3013,7 +3014,8 @@ document
         text "https://a.de/x"
     text "."
 .
-canonical
+written:
+==Siehe <https://a.de/x>==.
 ```
 
 ```markanto-example
@@ -3041,7 +3043,8 @@ document
       link url="http://www.a.de"
         text "www.a.de"
 .
-canonical
+written:
+==[www.a.de](http://www.a.de)==
 ```
 
 ```markanto-example
@@ -4462,9 +4465,10 @@ canonical
    holds a character other than a space.
 5. **Autolink spelling.** A link with no title and no `reference`, whose children are one text equal to its URL, or
    to its URL without a leading `http://` where that text begins with `www.`, or without a leading `mailto:` where
-   that text is an e-mail address, is written as that text, bare, where it reads back (GFM §6.9); otherwise as
-   `<`, the URL and `>`, where that reads back as the same link with the same children (CommonMark §6.5); otherwise
-   as rule 6 says.
+   that text is an e-mail address, is written as that text, bare, where it reads back and the baseline reads the same
+   link there (GFM §6.9), so that a link beside `==` or `++` keeps its target in every reader; otherwise as `<`, the
+   URL and `>`, where that reads back as the same link with the same children (CommonMark §6.5); otherwise as rule 6
+   says.
 6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
    reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
    one, and `)`. An image adds `!` before and writes its `alt` as the children.
