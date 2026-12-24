@@ -289,6 +289,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
 | math-block | CommonMark §4.5, §4.8 | a formula as its own node | §3.7 | `math.block` |
+| alert | CommonMark §5.1 | a note or warning as a box, as on GitHub | §3.8 | `alert.note` |
 | highlight | CommonMark §6.9, GFM §6.9 | mark a passage | §4.2 | `highlight.basic` |
 | insertion | CommonMark §6.9, GFM §6.9 | mark added wording | §4.2 | `insertion.basic` |
 | superscript | CommonMark §6.9 | raise an exponent in plain text | §4.3 | `superscript.basic` |
@@ -585,6 +586,7 @@ An **ID-line block** is a block that holds one block-ID line. It never stays in 
 | fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | — |
 | thematic break, table, list, definition list, code block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
 | math block | block-ID line directly after it | line-end ID on the last line of its `$$` form (§3.7) | `math.double-dollar-id` |
+| alert | block-ID line directly after it | — | `alert.id` |
 | block quote | block-ID line directly after it | line-end ID on the last line of its credit paragraph (§3.6) | `attribution.credit-id` |
 | definition item | line-end ID on the last line of its term (§3.5) | block-ID line directly after its term | `definition-list.item-id` |
 
@@ -2821,6 +2823,296 @@ written:
 **Canonical form.** A math block writes as a fenced code block (chapter 6) whose info string is `math`, followed by
 1 space and its `info` if it has one.
 
+### 3.8 Alerts
+
+**Baseline.** A block quote that starts with a line `[!NOTE]` is a block quote, and the line is text of its first
+paragraph (CommonMark §5.1). GitHub shows it as a box.
+
+**Definition.** An **alert marker** is `[!`, one of the words `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION` in any
+case, and `]`, followed by a space, a tab or the end of the line. An **alert** is a `container` whose `form` is
+`"alert"`. It holds blocks. Its `containerType` is the marker's word in lowercase: `note`, `tip`, `important`, `warning`
+or `caution`. It has no `attrs`.
+
+**Reading.** When the first child of a block quote is a paragraph and it is finalised, before its link reference
+definitions are taken; a paragraph that becomes a term of a definition list (§3.5) is none:
+
+1. If the paragraph does not begin on the line where the block quote begins, stop.
+2. If the paragraph's first line does not start with an alert marker, stop.
+3. Take the rest of the line after the marker, without the spaces and tabs at its start and end, and decode its
+   backslash escapes and character references, as in an info string (CommonMark §4.5). It is the `title`. If it is
+   empty, `title` is null.
+4. Remove the line from the paragraph. If nothing remains of the paragraph, remove the paragraph.
+5. Replace the block quote by an alert with the same children.
+
+The lines that a table leaves before its header row are such a paragraph as cmark-gfm leaves it: each `\|` in it is `|`,
+and it holds no link reference definitions (`table.c:283`).
+
+An alert is no block quote, so that it takes no attribution (§3.6). A title holds no brace group: braces are text of it,
+and a block-ID line gives the alert its `id`. GitHub shows an alert with a title as a block quote. A marker with another
+word leaves the block quote as it is. No step warns.
+
+```markanto-example
+alert.note
+> [!NOTE]
+> Save your work first.
+.
+document
+  container form="alert" containerType="note"
+    paragraph
+      text "Save your work first."
+.
+canonical
+```
+
+```markanto-example
+alert.case
+> [!Tip]
+> a
+.
+document
+  container form="alert" containerType="tip"
+    paragraph
+      text "a"
+.
+written:
+> [!TIP]
+> a
+```
+
+```markanto-example
+alert.lazy
+> [!NOTE]
+a
+.
+document
+  container form="alert" containerType="note"
+    paragraph
+      text "a"
+.
+written:
+> [!NOTE]
+> a
+```
+
+```markanto-example
+alert.blocks
+> [!WARNING]
+>
+> - a
+>
+> b
+.
+document
+  container form="alert" containerType="warning"
+    list ordered=false tight=true
+      listItem
+        paragraph
+          text "a"
+    paragraph
+      text "b"
+.
+canonical
+```
+
+```markanto-example
+alert.empty
+> [!CAUTION]
+.
+document
+  container form="alert" containerType="caution"
+.
+canonical
+```
+
+```markanto-example
+alert.id
+> [!NOTE]
+> a
+{#n}
+.
+document
+  container form="alert" containerType="note" id="n"
+    paragraph
+      text "a"
+.
+canonical
+```
+
+```markanto-example
+alert.table
+> [!NOTE] a
+> b
+> |-|
+.
+document
+  container form="alert" containerType="note" title="a"
+    table align=["none"]
+      head:
+        tableRow
+          tableCell
+            text "b"
+      body:
+.
+written:
+> [!NOTE] a
+>
+> | b |
+> | --- |
+```
+
+```markanto-example
+alert.in-list
+- a
+
+  > [!NOTE]
+  > b
+.
+document
+  list ordered=false tight=false
+    listItem
+      paragraph
+        text "a"
+      container form="alert" containerType="note"
+        paragraph
+          text "b"
+.
+canonical
+```
+
+```markanto-example
+alert.credit
+> [!NOTE]
+> a
+>
+> -- b
+.
+document
+  container form="alert" containerType="note"
+    paragraph
+      text "a"
+    paragraph
+      text "-- b"
+.
+canonical
+```
+
+```markanto-example
+alert.title
+> [!NOTE] Read this first
+> a
+.
+document
+  container form="alert" containerType="note" title="Read this first"
+    paragraph
+      text "a"
+.
+canonical
+```
+
+```markanto-example
+alert.title-edge-space
+> [!NOTE] &#32;a
+.
+document
+  container form="alert" containerType="note" title=" a"
+.
+written:
+> [!NOTE] &#x20;a
+```
+
+```markanto-example
+alert.title-text
+> [!TIP] *a* \&amp; {#b}
+.
+document
+  container form="alert" containerType="tip" title="*a* &amp; {#b}"
+.
+canonical
+```
+
+```markanto-example
+alert.link
+> [!NOTE](/u)
+.
+document
+  blockQuote
+    paragraph
+      link url="/u"
+        text "!NOTE"
+.
+canonical
+```
+
+```markanto-example
+alert.empty-line-first
+>
+> [!NOTE]
+.
+document
+  blockQuote
+    paragraph
+      text "[!NOTE]"
+.
+written:
+> \[!NOTE]
+```
+
+```markanto-example
+alert.shortcut-link
+>
+> [!NOTE]
+
+[!NOTE]: /u
+.
+document
+  blockQuote
+    paragraph
+      link url="/u" reference={"kind":"shortcut","label":"!NOTE"}
+        text "!NOTE"
+  definition label="!NOTE" url="/u"
+.
+canonical
+```
+
+```markanto-example
+alert.other-word
+> [!INFO]
+> a
+.
+document
+  blockQuote
+    paragraph
+      text "[!INFO]"
+      softBreak
+      text "a"
+.
+canonical
+```
+
+```markanto-example
+alert.escaped
+> \[!NOTE]
+> a
+.
+document
+  blockQuote
+    paragraph
+      text "[!NOTE]"
+      softBreak
+      text "a"
+.
+canonical
+```
+
+**Canonical form.**
+
+1. An alert writes as a block quote whose first line is the marker, with its word in uppercase. A `title` follows after
+   1 space, and each character of it that would read otherwise is escaped.
+2. Its first child follows on the next line when it is a paragraph and reads back there. Every other first child
+   follows after a line `>`.
+3. When a block quote begins with a paragraph whose first line would start with an alert marker, the `[` writes as `\[`
+   when it is text. When it is the `[` of a shortcut reference, the paragraph follows after a line `>`.
+
 ## 4. Inlines
 
 ### 4.1 Strikethrough
@@ -4132,7 +4424,8 @@ at that place; otherwise the rule's other spelling is used.
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
    each other, and the blocks of an item follow each other, without a blank line. After an `htmlBlock` that one of
    the start conditions 1 to 5 of CommonMark §4.6 begins, and that is the last block of its parent, the next block
-   follows without a blank line.
+   follows without a blank line, unless the `htmlBlock` stands in a block quote or an alert that ends before that block:
+   the blank line then ends the quote and is no line of the `htmlBlock`.
 2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation.
 3. **Heading.** `#` as often as its level, a space and its inlines; an empty heading is the `#` run alone. A heading
    of level 1 or 2 whose written inlines take more than one line is written as its lines and a line `===` or `---`
@@ -4162,6 +4455,22 @@ at that place; otherwise the rule's other spelling is used.
    Columns are not padded to a common width.
 10. **Link reference definition.** `[`, its label as stored, `]: `, its destination and, if it has one, a space and
     its title, both as §6.2 writes them.
+
+```markanto-example
+writing.html-ends-quote
+> <!--
+
+> a
+.
+document
+  blockQuote
+    htmlBlock "<!--\n"
+  blockQuote
+    paragraph
+      text "a"
+.
+canonical
+```
 
 ```markanto-example
 writing.lists
@@ -4634,7 +4943,7 @@ A `==` or `++` run has only partners that it can pair with (§4.2).
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
-| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker; in a link's children or an image's `alt`, always | `writing.no-escapes` |
+| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); in a link's children or an image's `alt`, always | `writing.no-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
 | `!` | before a `[` that begins a link | — |
 | `<` | before an ASCII letter, `/`, `!` or `?` | `metadata.malformed` |
@@ -4703,7 +5012,7 @@ written:
 2. A U+FEFF at the start of the text is written `&#xFEFF;` (§2.3).
 3. A U+000A or U+000D in a `text`, a `url`, a `title`, an `info`, a container `title` or an attribute value of a
    metadata span is written `&#xA;` or `&#xD;`.
-4. A space or tab at the start or the end of an `info` is written `&#x20;` or `&#x9;`.
+4. A space or tab at the start or the end of an `info` or of a container `title` is written `&#x20;` or `&#x9;`.
 5. Where neither delimiter of §6.2 rule 3 reads back, the construct writes with `*` or `**`, and characters of
    `text` nodes are written as character references, in this order until it reads back:
    1. the first and the last character of its children, where they belong to a `text`;
@@ -4800,7 +5109,7 @@ marked `?` may be absent. An absent `title` and an empty one are the same value.
 | `tableRow` | `children` (`tableCell`) |
 | `tableCell` | `children` (inlines) |
 | `footnoteDefinition` | `label`, `id?`, `children` (blocks) |
-| `container` | `form` (`"fenced"` or `"lined"`), `containerType?`, `title?`, `attrs?`, `id?`, `children` (blocks) |
+| `container` | `form` (`"fenced"`, `"lined"` or `"alert"`), `containerType?`, `title?`, `attrs?`, `id?`, `children` (blocks) |
 | `definitionList` | `id?`, `children` (`definitionItem`) |
 | `definitionItem` | `tight`, `id?`, `term` (inlines), `children` (`definitionDetails`) |
 | `definitionDetails` | `children` (blocks) |
@@ -4847,7 +5156,7 @@ the writer.
 7. A `footnoteReference` names a `footnoteDefinition` of the document by its matching key (§3.4).
 8. A `blockQuote` has an `attribution` only when it has children.
 9. A `containerType` holds only TYPE characters (§3.2). A `lined` container is a child of the `document`, and its
-   `containerType` begins with a letter.
+   `containerType` begins with a letter. An `alert` container has one of the types of §3.8 and no `attrs`.
 10. A `metadataSpan` has a `kind` or `attrs`, and its `attrs` are well-formed (§5.2). A `metadataSpan` whose kind is
     `video`, `audio` or `embed` does not occur; one whose kind is `download` holds exactly one `link`.
 11. An `htmlBlock` value reads as one HTML block (CommonMark §4.6), and an `htmlInline` value as one raw HTML tag,

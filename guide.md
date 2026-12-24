@@ -65,6 +65,16 @@ Everything in here belongs to the note.
 :::
 ```
 
+A note as GitHub knows it is such a container too, of the type `note`, `tip`, `important`, `warning` or `caution`. It
+stays a box on GitHub:
+
+```markdown
+> [!NOTE]
+> Save your work first.
+```
+
+A title may follow the `]`. GitHub then shows a plain quote.
+
 At the top level, a single line that starts with a letter, over `___`, opens a container that the next `___`
 closes:
 
