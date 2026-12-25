@@ -107,6 +107,6 @@ program that uses Markanto may, and its documentation names them.
 
 ## Formatting
 
-A Markanto formatter writes each document in one spelling: `*emphasis*`, `-` for a list item, `***` for a break, `\`
+A Markanto formatter writes each document in one spelling: `*emphasis*`, `-` for a list item, `---` for a break, `\`
 for a line break, fenced code. It reads its writing back before it gives it, so formatting never changes what a
 document means. In strict mode, a reader also warns where a document differs from that spelling.
