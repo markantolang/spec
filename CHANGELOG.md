@@ -4,7 +4,7 @@ What each version of the Markanto specification changed, in short. The link of a
 
 ## 0.6.0 — unreleased
 
-Markanto is now CommonMark 0.31.2 with GitHub's extensions, and a table names each exception (§1.3). There is no
+Markanto is now CommonMark 0.31.2 with GitHub's extensions, and names each exception (§1.1, §1.3). There is no
 version 0.4 or 0.5 of the language.
 [All changes](https://github.com/markantolang/spec/blob/v0.6.0/spec.md#changes-from-032)
 
@@ -46,7 +46,7 @@ Two changes bring Markanto closer to GFM.
 [All changes](https://github.com/markantolang/spec/blob/v0.2.0/spec.md#changes-from-010)
 
 - A number with a dot, such as `3.14` at the start of a line, is text.
-- `\|` in a table cell is a pipe, inside code too.
+- `\|` in a table cell is a pipe, inside code too, but not in the value of an attribute.
 
 ## 0.1.0 — 2026-09-04
 
