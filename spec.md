@@ -342,6 +342,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | inline-math | CommonMark §6.9 | a formula inside a sentence | §4.4 | `inline-math.dollars` |
 | cjk-flanking | CommonMark §6.2, GFM §6.5 | emphasis beside CJK punctuation without spaces | §4.5 | `cjk.korean-strong` |
 | link-in-link | CommonMark §6.3 | a link keeps its target when its text holds a URL in angle brackets | §4.6 | `link.autolink-inside` |
+| email-text | GFM §6.9 | an e-mail address can stand as text | §4.7 | `email.escaped` |
 | image-block | CommonMark §4.8, §6.4 | an image as a block of its own, with an `id` | §5.1 | `image-block.alone` |
 | caption | CommonMark §4.8, §6.4 | keep a description with its image | §5.1 | `image-block.caption` |
 | metadata-span | CommonMark §6.6 | state the language or data of a passage | §5.2 | `metadata.span` |
@@ -413,7 +414,7 @@ After the inlines of the document are read, a reader changes the tree in these s
 before the next one starts.
 
 1. Form extended e-mail autolinks, as the `autolink` extension of cmark-gfm does after inline reading
-   (`autolink.c:465`).
+   (`autolink.c:465`), but from no escaped `@` (§4.7).
 2. Replace links inside links by their children (§4.6).
 3. Remove each empty `text`, and merge adjacent `text` nodes.
 4. Form metadata spans (§5.2).
@@ -4042,6 +4043,79 @@ written:
 [https://a](u)
 ```
 
+### 4.7 E-mail addresses as text
+
+**Baseline.** The reference reader finds extended e-mail autolinks (GFM §6.9) in the decoded text
+(`autolink.c:465`). So it reads a link from `a\@b.de`, but text from `http\://b.de`.
+
+**Reading.** When step 1 of §1.5 looks for extended e-mail autolinks in a text:
+
+1. Take each `@` that the source writes as a backslash escape (CommonMark §2.4) for a character that no e-mail address
+   holds.
+
+In the `text` that a footnote reference without a definition becomes (§3.4), no `@` counts as escaped, since that text
+holds the decoded label. An `@` that the source writes as a character reference is not escaped.
+
+An address that stays text warns nothing.
+
+```markanto-example
+email.escaped
+a\@b.de
+.
+document
+  paragraph
+    text "a@b.de"
+.
+canonical
+```
+
+```markanto-example
+email.reference
+a&#64;b.de
+.
+document
+  paragraph
+    link url="mailto:a@b.de"
+      text "a@b.de"
+.
+written:
+a@b.de
+```
+
+```markanto-example
+email.beside
+a\@b@c.de
+.
+document
+  paragraph
+    text "a@"
+    link url="mailto:b@c.de"
+      text "b@c.de"
+.
+written:
+a@b@c.de
+```
+
+```markanto-example
+email.footnote-label
+[^a\@b.de]
+.
+document
+  paragraph
+    text "[^"
+    link url="mailto:a@b.de"
+      text "a@b.de"
+    text "]"
+.
+written:
+\[^a@b.de]
+```
+
+**Canonical form.** Step 1 of §1.5 searches the texts and the bare e-mail addresses (§6.2 rule 5) that stand directly
+beside each other as one text. A **word** is a longest stretch of that text without a space, a tab or a line ending.
+Where the addresses that the search would find in a word are not exactly the bare ones in it, each `@` of a `text` in
+that word is escaped.
+
 ## 5. Resources
 
 ### 5.1 Image blocks and captions
@@ -5364,6 +5438,19 @@ https://a.de<a@b.de>
 ```
 
 ```markanto-example
+writing.autolink-insertion
+++<a@b.de>++
+.
+document
+  paragraph
+    insert
+      link url="mailto:a@b.de"
+        text "a@b.de"
+.
+canonical
+```
+
+```markanto-example
 writing.link
 [a](<my file.pdf> 'The "best" one')
 .
@@ -5460,6 +5547,7 @@ the run is no partner of another.
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
+| `@` | each one in a word where §4.7 says so | `writing.addresses`, `writing.address-uncovered`, `writing.address-in-link` |
 | `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
 | `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading written with `#`, the first of a run at the end after a space | `writing.escapes` |
@@ -5646,6 +5734,40 @@ writing.no-autolink
 document
   paragraph
     text "<1@localhost>"
+.
+canonical
+```
+
+```markanto-example
+writing.addresses
+a\@b.c\@d.e x@y
+.
+document
+  paragraph
+    text "a@b.c@d.e x@y"
+.
+canonical
+```
+
+```markanto-example
+writing.address-uncovered
+x\@y.mailto:\@b.de
+.
+document
+  paragraph
+    text "x@y.mailto:@b.de"
+.
+canonical
+```
+
+```markanto-example
+writing.address-in-link
+[a@b.de](u)
+.
+document
+  paragraph
+    link url="u"
+      text "a@b.de"
 .
 canonical
 ```
@@ -5905,7 +6027,8 @@ The conditions are:
 
 1. Each field holds what §7.1 names: blocks where blocks stand, inlines where inlines stand.
 2. A `paragraph`, a `list`, a `definitionList`, a `text`, a `codeSpan`, a `superscript`, a `subscript`, an
-   `inlineMath`, a `definitionItem` term and the `children` of a `definitionItem` are not empty.
+   `inlineMath`, an `emphasis`, a `strong`, a `strikethrough`, a `mark`, an `insert`, a `definitionItem` term and the
+   `children` of a `definitionItem` are not empty.
 3. No two `text` nodes stand next to each other.
 4. A non-empty `codeBlock` or `mathBlock` value ends with a line ending.
 5. Every row of a table has as many cells as `align` has entries.
