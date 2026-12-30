@@ -22,8 +22,8 @@ version.
 | 0.2.0 | `v0.2.0` | <https://markanto.org/spec/0.2.0/> |
 | 0.1.0 | `v0.1.0` | <https://markanto.org/spec/0.1.0/> |
 
-Each version lists its changes in a section "Changes from …" near its start;
-`git diff v0.3.1 v0.3.2` shows them in full.
+[`CHANGELOG.md`](CHANGELOG.md) says in short what each version changed. The
+section "Changes from …" near the start of a version lists its changes in full.
 
 ## Guide
 
