@@ -2,7 +2,7 @@
 
 What each version of the Markanto specification changed, in short. The link of a version leads to its full list.
 
-## 0.6.0 — unreleased
+## 0.6.0 — 2027-01-01
 
 Markanto is now CommonMark 0.31.2 with GitHub's extensions, and names each exception (§1.1, §1.3). There is no
 version 0.4 or 0.5 of the language.
