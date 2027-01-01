@@ -2,6 +2,14 @@
 
 What each version of the Markanto specification changed, in short. The link of a version leads to its full list.
 
+## 0.6.1 — 2027-01-02
+
+More examples; the language is that of 0.6.0.
+[All changes](https://github.com/markantolang/spec/blob/v0.6.1/spec.md#changes-from-060)
+
+- 78 more examples, 393 in all, for rules that had none or whose examples showed only a part of them.
+- The tables of ID places and of escapes name an example for every row.
+
 ## 0.6.0 — 2027-01-01
 
 Markanto is now CommonMark 0.31.2 with GitHub's extensions, and names each exception (§1.1, §1.3). There is no

@@ -15,7 +15,8 @@ version.
 
 | Version | Tag | Read online |
 | --- | --- | --- |
-| 0.6.0 | `v0.6.0` | <https://markanto.org/spec/> |
+| 0.6.1 | `v0.6.1` | <https://markanto.org/spec/> |
+| 0.6.0 | `v0.6.0` | <https://markanto.org/spec/0.6.0/> |
 | 0.3.2 | `v0.3.2` | <https://markanto.org/spec/0.3.2/> |
 | 0.3.1 | `v0.3.1` | <https://markanto.org/spec/0.3.1/> |
 | 0.3.0 | `v0.3.0` | <https://markanto.org/spec/0.3.0/> |
